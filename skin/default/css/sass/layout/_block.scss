@@ -101,7 +101,7 @@
     grid-template-columns: 1fr;
     grid-template-rows: 1fr;
     width: 100%;
-    aspect-ratio: 16/9;
+    aspect-ratio: auto;//16/9;
     overflow: hidden;
     border-bottom: 2px solid var(--main-color, #0d6efd);
 
@@ -570,5 +570,155 @@ ul {
     content: "\f5b0"; // bi-tag-fill
     font-size: 0.9em;
     top: 0.25em;
+  }
+}
+/* ==========================================================================
+   ANIMATIONS POUR COMPOSANT BORD À BORD
+   ========================================================================== */
+@keyframes panInitialScroll {
+  0%   { transform: scale(1.1) translateX(3%); }
+  100% { transform: scale(1.1) translateX(-3%); }
+}
+
+@keyframes panInitialScrollReverse {
+  0%   { transform: scale(1.1) translateX(-3%); }
+  100% { transform: scale(1.1) translateX(3%); }
+}
+
+/* ==========================================================================
+   COMPOSANT GÉNÉRIQUE : TEXTE & IMAGE BORD À BORD (PANORAMA)
+   ========================================================================== */
+
+.magix-split-content-generic {
+  overflow: hidden; // Indispensable : bloque tout scroll horizontal parasite dû à 100vw
+
+  .container {
+    // Calcule la distance exacte entre le bord du container et le bord de l'écran
+    --bleed-gutter: calc((100vw - 100%) / 2);
+  }
+
+  .image-col {
+    display: flex;
+    align-items: stretch;
+    justify-content: flex-start;
+    align-self: stretch; // Permet à l'image d'épouser toute la hauteur de la colonne texte
+
+    @media (min-width: 992px) {
+      padding: 0 0 0 3rem; // Aération avec le texte à gauche
+    }
+
+    /* ==========================================
+       COMPORTEMENT PANORAMA BORD À BORD (Sens normal : droite)
+       ========================================== */
+    .img-wrapper {
+      //border-radius: 0;
+      overflow: hidden;
+      min-height: 400px;
+      flex-shrink: 0;
+
+      @media (min-width: 992px) {
+        // Largeur = 100% de la colonne + l'espace restant jusqu'au bord droit
+        width: calc(100% + var(--bleed-gutter)) !important;
+        max-width: none !important;
+        margin-right: calc(-1 * var(--bleed-gutter));
+      }
+
+      img {
+        //border-radius: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        max-width: none !important;
+
+        transform: scale(1.1) translateX(-3%);
+        transition: transform 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+      }
+    }
+
+    // Déclenchement (Sens normal)
+    &.is-visible .img-wrapper img {
+      animation: panInitialScroll 2s cubic-bezier(0.25, 0.8, 0.25, 1) 1s backwards;
+    }
+
+    // Survol (Sens normal)
+    &:hover .img-wrapper img,
+    &:focus-within .img-wrapper img {
+      transform: scale(1.15) translateX(-3%);
+    }
+  }
+
+  /* ==========================================
+     VARIANTE : IMAGE À GAUCHE (.reverse-split)
+     ========================================== */
+  &.reverse-split {
+    .row {
+      flex-direction: row-reverse;
+    }
+
+    .image-col {
+      justify-content: flex-end;
+
+      @media (min-width: 992px) {
+        padding: 0 3rem 0 0; // Aération avec le texte à droite
+      }
+
+      .img-wrapper {
+        @media (min-width: 992px) {
+          // Largeur = 100% de la colonne + l'espace jusqu'au bord gauche
+          width: calc(100% + var(--bleed-gutter)) !important;
+          max-width: none !important;
+          margin-left: calc(-1 * var(--bleed-gutter));
+          margin-right: 0;
+        }
+
+        img {
+          transform: scale(1.1) translateX(3%);
+        }
+      }
+
+      // Déclenchement (Sens inversé)
+      &.is-visible .img-wrapper img {
+        animation: panInitialScrollReverse 2s cubic-bezier(0.25, 0.8, 0.25, 1) 1s backwards;
+      }
+
+      // Survol (Sens inversé)
+      &:hover .img-wrapper img,
+      &:focus-within .img-wrapper img {
+        transform: scale(1.15) translateX(3%);
+      }
+    }
+  }
+
+  /* ==========================================
+     GESTION RESPONSIVE (Mobile / Tablette)
+     ========================================== */
+  @media (max-width: 991.98px) {
+    .row,
+    &.reverse-split .row {
+      flex-direction: column-reverse;
+    }
+
+    .image-col,
+    &.reverse-split .image-col {
+      padding: 1.5rem;
+
+      > img,
+      .img-wrapper {
+        min-height: 300px;
+        border-radius: 0;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+
+        img {
+          border-radius: 0;
+        }
+      }
+    }
+
+    .content-col {
+      padding: 1.5rem !important;
+    }
   }
 }

@@ -51,7 +51,9 @@
 
   @include media-breakpoint-up(md) {
     --toolbar-h: #{$toolbar-h};
-  }
+  } 
+  --text-color: var(--bs-body-color);
+  --light-grey: var(--bs-secondary-color);
 
   // Définition des couleurs pour le mode sombre
   [data-bs-theme="dark"] {
