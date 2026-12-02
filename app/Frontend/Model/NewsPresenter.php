@@ -134,6 +134,13 @@ class NewsPresenter
         return $imgData;
     }
 
+    /**
+     * @param array $data
+     * @param array $imgData
+     * @param string $siteUrl
+     * @param array $companyInfo
+     * @return array
+     */
     private static function generateJsonLd(array $data, array $imgData, string $siteUrl, array $companyInfo = []): array
     {
         $imageUrl = $imgData['default']['src'] ?? '';
@@ -146,31 +153,21 @@ class NewsPresenter
             ];
         }
 
-        $publisher = [];
-        if (!empty($companyInfo['name'])) {
-            $typesMap = ['org' => 'Organization', 'locb' => 'LocalBusiness', 'corp' => 'Corporation'];
-            $publisherType = $typesMap[$companyInfo['type'] ?? 'org'] ?? 'Organization';
+        $publisher = !empty($companyInfo['name'])
+            ? SeoHelper::buildPublisherReference($siteUrl, $companyInfo, true)
+            : [];
 
-            $publisher = [
-                '@type' => $publisherType,
-                'name'  => $companyInfo['name'],
-            ];
-            $logoSrc = "{$siteUrl}/skin/default/images/logo.png";
-            if (file_exists(ROOT_DIR . 'img/logo/logo.png')) {
-                $logoSrc = "{$siteUrl}/img/logo/logo.png";
-            }
-            $publisher['logo'] = ['@type' => 'ImageObject', 'url' => $logoSrc];
-        }
+        $fullUrl = rtrim($siteUrl, '/') . $data['url'];
 
         if (!empty($data['date_start'])) {
-            // --- MODE EVENT ---[cite: 1]
+            // --- MODE EVENT ---
             $schema = [
                 '@context'    => 'https://schema.org',
                 '@type'       => 'Event',
                 'name'        => $data['name'],
-                'description' => trim(strip_tags($data['resume'] ?: $data['content'])),
+                'description' => trim((string)preg_replace('/\s+/', ' ', strip_tags($data['resume'] ?: $data['content']))),
                 'startDate'   => date('c', strtotime($data['date_start'])),
-                'url'         => $siteUrl . $data['url'],
+                'url'         => $fullUrl,
                 'eventStatus' => 'https://schema.org/EventScheduled'
             ];
 
@@ -179,15 +176,15 @@ class NewsPresenter
                 $schema['eventAttendanceMode'] = 'https://schema.org/OnlineEventAttendanceMode';
                 $schema['location'] = [
                     '@type' => 'VirtualLocation',
-                    'url'   => $siteUrl . $data['url']
+                    'url'   => $fullUrl
                 ];
             } else {
                 $schema['eventAttendanceMode'] = 'https://schema.org/OfflineEventAttendanceMode';
                 $schema['location'] = [
                     '@type' => 'Place',
-                    'name'  => $companyInfo['name'] ?? 'Lieu de l\'événement',
+                    'name'  => $companyInfo['name'] ?? "Lieu de l'événement",
                     'address' => [
-                        '@type' => 'PostalAddress',
+                        '@type'           => 'PostalAddress',
                         'streetAddress'   => $companyInfo['street'] ?? '',
                         'addressLocality' => $companyInfo['city'] ?? '',
                         'postalCode'      => $companyInfo['postcode'] ?? '',
@@ -200,25 +197,30 @@ class NewsPresenter
                 $schema['image'] = $imageNode;
             }
 
-            if (!empty($publisher)) $schema['organizer'] = $publisher;
-            if (!empty($data['date_end'])) $schema['endDate'] = date('c', strtotime($data['date_end']));
-
+            if (!empty($publisher)) {
+                $schema['organizer'] = $publisher;
+            }
+            if (!empty($data['date_end'])) {
+                $schema['endDate'] = date('c', strtotime($data['date_end']));
+            }
         } else {
-            // --- MODE NEWS ARTICLE ---[cite: 1]
+            // --- MODE NEWS ARTICLE ---
             $schema = [
                 '@context'      => 'https://schema.org',
                 '@type'         => 'NewsArticle',
                 'headline'      => $data['name'],
-                'description'   => trim(strip_tags($data['resume'] ?: $data['content'])),
+                'description'   => trim((string)preg_replace('/\s+/', ' ', strip_tags($data['resume'] ?: $data['content']))),
                 'datePublished' => date('c', strtotime($data['date_publish'] ?? 'now')),
-                'url'           => $siteUrl . $data['url']
+                'url'           => $fullUrl
             ];
 
             if ($imageNode) {
                 $schema['image'] = $imageNode;
             }
 
-            if (!empty($publisher)) $schema['publisher'] = $publisher;
+            if (!empty($publisher)) {
+                $schema['publisher'] = $publisher;
+            }
         }
 
         $htmlCode = '<script type="application/ld+json">' . "\n" . json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . "\n" . '</script>';

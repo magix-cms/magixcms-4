@@ -5,7 +5,6 @@
 
 {block name="head:structured_data"}
     {$news.json_ld|default:'' nofilter}
-    {$website_json_ld|default:'' nofilter}
 {/block}
 
 {block name="styleSheet" append}

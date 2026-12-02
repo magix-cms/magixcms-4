@@ -141,46 +141,14 @@ class PagesPresenter
      */
     private static function generateJsonLd(array $data, array $imgData, string $siteUrl, array $companyInfo = []): string
     {
-        // ... (votre code JSON-LD reste inchangé) ...
-        $typesMap = [
-            'org'    => 'Organization', 'locb' => 'LocalBusiness', 'corp' => 'Corporation',
-            'store'  => 'Store', 'food' => 'FoodEstablishment', 'place' => 'Place', 'person' => 'Person'
-        ];
-        $companyType = $typesMap[$companyInfo['type'] ?? 'org'] ?? 'Organization';
-
-        $socials = [];
-        $socialKeys = ['facebook', 'twitter', 'instagram', 'linkedin', 'youtube', 'github', 'tiktok'];
-        foreach ($socialKeys as $key) {
-            if (!empty($companyInfo[$key])) {
-                $socials[] = $companyInfo[$key];
-            }
-        }
-
-        $publisher = [
-            '@type' => $companyType,
-            'name'  => $companyInfo['name'] ?? '',
-        ];
-
-        if (!empty($companyInfo['phone'])) $publisher['telephone'] = $companyInfo['phone'];
-        if (!empty($companyInfo['tva'])) $publisher['vatID'] = $companyInfo['tva'];
-        if (!empty($companyInfo['street']) && !empty($companyInfo['city'])) {
-            $publisher['address'] = [
-                '@type'           => 'PostalAddress',
-                'streetAddress'   => $companyInfo['street'],
-                'postalCode'      => $companyInfo['postcode'] ?? '',
-                'addressLocality' => $companyInfo['city'],
-                'addressCountry'  => 'BE'
-            ];
-        }
-        if (!empty($socials)) $publisher['sameAs'] = $socials;
-
         $schema = [
             '@context'    => 'https://schema.org',
-            '@type'       => 'WebPage',
+            '@type'       => 'CollectionPage',
             'name'        => $data['name'],
-            'description' => trim(preg_replace('/\s+/', ' ', strip_tags($data['resume'] ?: $data['content']))),
-            'url'         => $siteUrl . $data['url'],
-            'publisher'   => $publisher
+            'description' => trim((string)preg_replace('/\s+/', ' ', strip_tags($data['resume'] ?: $data['content']))),
+            'url'         => rtrim($siteUrl, '/') . $data['url'],
+            'isPartOf'    => ['@id' => SeoHelper::getWebSiteId($siteUrl)],
+            'publisher'   => SeoHelper::buildPublisherReference($siteUrl, $companyInfo)
         ];
 
         if (!empty($imgData['default']['src'])) {

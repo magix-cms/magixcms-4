@@ -30,6 +30,8 @@ abstract class BaseController
     protected Logger $logger;
     protected array $siteSettings = [];
     protected array $currentLang = [];
+    protected array $companyInfo = [];
+    protected string $logoUrl = '';
     /**
      * @var JSON
      */
@@ -431,12 +433,17 @@ abstract class BaseController
     /**
      * Centralise le chargement de TOUTES les données transversales
      */
+    /**
+     * Centralise le chargement de TOUTES les données transversales
+     */
     private function initGlobalData(): void
     {
         try {
             // 1. ENTREPRISE ET CONFIG
             $companyDb = new CompanyDb();
-            $companyInfo = $companyDb->getCompanyInfo();
+            $companyInfo = $companyDb->getCompanyInfo() ?: [];
+            $this->companyInfo = $companyInfo;
+
             // J'assigne les deux noms pour ne pas casser vos anciens templates
             $this->view->assign('company', $companyInfo);
             $this->view->assign('companyData', $companyInfo);
@@ -468,8 +475,9 @@ abstract class BaseController
             $this->view->assign('logoFooter', $activeFooterLogo);
 
             // 3. VARIABLES D'URL POUR LE FRONTEND (Multilingue)
-            $baseUrl = $this->view->getTemplateVars('site_url') . '/';
-            $langIso = $this->currentLang['iso_lang'] ?? '';
+            $siteUrl = rtrim((string)$this->view->getTemplateVars('site_url'), '/');
+            $baseUrl = $siteUrl . '/';
+            $langIso = (string)($this->currentLang['iso_lang'] ?? '');
 
             $langs = $this->view->getTemplateVars('langs');
             $isMultilang = (is_array($langs) && count($langs) > 1);
@@ -480,21 +488,25 @@ abstract class BaseController
                 'is_multilang' => $isMultilang
             ]);
 
-            $siteName = $companyInfo['name'] ?? 'Magix CMS';
-            $websiteJsonLd = SeoHelper::generateWebSiteJsonLd($siteName, $baseUrl);
-            $this->view->assign('website_json_ld', $websiteJsonLd);
+            // 4. LOGO ACTIF ET JSON-LD GLOBAL (@graph WebSite + Organization + sameAs)
+            $this->logoUrl = $this->extractLogoUrl($activeLogo, $siteUrl);
+            SeoHelper::setLogoUrl($this->logoUrl);
 
-            // 5 Share
+            $siteDesc = (string)($this->siteSettings['site_description']['value'] ?? '');
+            $this->refreshGlobalJsonLd($siteDesc);
+
+            // 5. RÉSEAUX DE PARTAGE
             $shareDb = new ShareDb();
             $this->view->assign('shareNetworks', $shareDb->getActiveNetworks());
 
+            // 6. FAVICON
             $faviconPath = ROOT_DIR . 'img' . DS . 'favicon' . DS . 'favicon-32x32.png';
             $hasFavicon = false;
             $faviconVersion = '';
 
             if (file_exists($faviconPath)) {
                 $hasFavicon = true;
-                $faviconVersion = filemtime($faviconPath);
+                $faviconVersion = (string)filemtime($faviconPath);
             }
 
             $this->view->assign([
@@ -505,6 +517,61 @@ abstract class BaseController
         } catch (\Throwable $e) {
             $this->logger->log("Erreur chargement globales front : " . $e->getMessage(), "warning");
         }
+    }
+    /**
+     * Génère ou met à jour le JSON-LD global du site (disponible sur toutes les pages et plugins)
+     */
+    protected function refreshGlobalJsonLd(string $seoDesc = ''): void
+    {
+        $siteUrl  = (string)$this->view->getTemplateVars('site_url');
+        $isoLang  = (string)($this->currentLang['iso_lang'] ?? 'fr');
+        $siteName = !empty($this->companyInfo['name']) ? (string)$this->companyInfo['name'] : 'Magix CMS';
+
+        $globalJsonLd = SeoHelper::generateGlobalGraphJsonLd(
+            $siteName,
+            $siteUrl,
+            $isoLang,
+            $seoDesc,
+            $this->companyInfo,
+            $this->logoUrl
+        );
+
+        $this->view->assign('global_json_ld', $globalJsonLd);
+    }
+
+    /**
+     * Extrait l'URL absolue du logo actif formaté par ImageTool
+     */
+    private function extractLogoUrl(?array $activeLogo, string $siteUrl): string
+    {
+        if (empty($activeLogo['img']) || !is_array($activeLogo['img'])) {
+            return '';
+        }
+
+        $logoSrc = '';
+        foreach (['original', 'large', 'default', 'medium', 'small'] as $sizeKey) {
+            if (!empty($activeLogo['img'][$sizeKey]['src'])) {
+                $logoSrc = (string)$activeLogo['img'][$sizeKey]['src'];
+                break;
+            }
+        }
+
+        if ($logoSrc === '') {
+            foreach ($activeLogo['img'] as $variant) {
+                if (is_array($variant) && !empty($variant['src'])) {
+                    $logoSrc = (string)$variant['src'];
+                    break;
+                }
+            }
+        }
+
+        if ($logoSrc === '') {
+            return '';
+        }
+
+        return preg_match('#^https?://#i', $logoSrc)
+            ? $logoSrc
+            : $siteUrl . '/' . ltrim($logoSrc, '/');
     }
     /**
      * Charge les fichiers de traduction (.conf) pour le thème et les plugins

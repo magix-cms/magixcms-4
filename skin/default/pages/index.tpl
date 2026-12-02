@@ -6,7 +6,6 @@
 {block name="head:structured_data"}
     {$pages.json_ld|default:'' nofilter}
     {$json_ld|default:'' nofilter}
-    {$website_json_ld|default:'' nofilter}
 {/block}
 
 {block name="styleSheet" append}

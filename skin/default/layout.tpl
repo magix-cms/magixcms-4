@@ -6,7 +6,11 @@
     <title>{$seo_title}</title>
     <meta name="description" content="{$seo_desc}">
 
+    {if !empty($global_json_ld)}
+        {$global_json_ld nofilter}
+    {/if}
     {block name="head:structured_data"}{/block}
+
     {include file="components/lang_head.tpl"}
     {include file="components/opengraph.tpl"}
 

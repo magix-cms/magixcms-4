@@ -5,112 +5,207 @@ namespace App\Frontend\Model;
 
 class SeoHelper
 {
-    /**
-     * Génère le JSON-LD global de la page d'accueil (WebSite + Organization via @graph)
-     */
-    /**
-     * Génère le JSON-LD global de la page d'accueil (WebSite + Entité dynamique via @graph)
-     */
-    public static function generateHomeGraphJsonLd(string $siteName, string $siteUrl, string $isoLang, string $seoDesc, array $companyInfo): string
-    {
-        $baseUrl = rtrim($siteUrl, '/') . '/';
+    public const COMPANY_TYPES = [
+        'org'    => 'Organization',
+        'locb'   => 'LocalBusiness',
+        'corp'   => 'Corporation',
+        'store'  => 'Store',
+        'food'   => 'FoodEstablishment',
+        'place'  => 'Place',
+        'person' => 'Person'
+    ];
 
-        // 1. Le mapping exact de votre administration
-        $typesMap = [
-            'org'    => 'Organization',
-            'locb'   => 'LocalBusiness',
-            'corp'   => 'Corporation',
-            'store'  => 'Store',
-            'food'   => 'FoodEstablishment',
-            'place'  => 'Place',
-            'person' => 'Person'
+    public const SOCIAL_KEYS = [
+        'facebook', 'twitter', 'instagram', 'linkedin', 'youtube', 'github', 'tiktok'
+    ];
+
+    private const JSON_FLAGS = JSON_UNESCAPED_SLASHES
+    | JSON_UNESCAPED_UNICODE
+    | JSON_HEX_TAG
+    | JSON_HEX_AMP
+    | JSON_HEX_APOS
+    | JSON_HEX_QUOT;
+
+    private static string $globalLogoUrl = '';
+
+    /**
+     * Mémorise l'URL absolue du logo actif (alimentée par BaseController::initGlobalData)
+     */
+    public static function setLogoUrl(string $logoUrl): void
+    {
+        self::$globalLogoUrl = trim($logoUrl);
+    }
+
+    public static function getWebSiteId(string $siteUrl): string
+    {
+        return rtrim($siteUrl, '/') . '/#website';
+    }
+
+    public static function getOrganizationId(string $siteUrl): string
+    {
+        return rtrim($siteUrl, '/') . '/#organization';
+    }
+
+    public static function getCompanyType(array $companyInfo): string
+    {
+        return self::COMPANY_TYPES[$companyInfo['type'] ?? 'org'] ?? 'Organization';
+    }
+
+    public static function getSocialUrls(array $companyInfo): array
+    {
+        $sameAs = [];
+        foreach (self::SOCIAL_KEYS as $key) {
+            if (!empty($companyInfo[$key])) {
+                $sameAs[] = trim((string)$companyInfo[$key]);
+            }
+        }
+        return $sameAs;
+    }
+
+    public static function resolveLogoUrl(string $siteUrl, string $logoUrl = ''): string
+    {
+        $candidate = trim($logoUrl !== '' ? $logoUrl : self::$globalLogoUrl);
+        $baseUrl = rtrim($siteUrl, '/');
+
+        if ($candidate !== '') {
+            if (preg_match('#^https?://#i', $candidate)) {
+                return $candidate;
+            }
+            return $baseUrl . '/' . ltrim($candidate, '/');
+        }
+
+        foreach (['img/logo/l_logo-1.png', 'img/logo/logo.png'] as $fallbackPath) {
+            if (defined('ROOT_DIR') && file_exists(ROOT_DIR . $fallbackPath)) {
+                return $baseUrl . '/' . $fallbackPath;
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Référence légère vers l'entité globale (#organization) pour les schémas métier (WebPage, NewsArticle, Event...)
+     */
+    public static function buildPublisherReference(string $siteUrl, array $companyInfo = [], bool $includeLogo = false): array
+    {
+        $publisher = [
+            '@id'   => self::getOrganizationId($siteUrl),
+            '@type' => self::getCompanyType($companyInfo),
+            'name'  => $companyInfo['name'] ?? ''
         ];
 
-        // Détection du type (LocalBusiness par exemple), sinon Organization par défaut
-        $companyType = $typesMap[$companyInfo['type'] ?? 'org'] ?? 'Organization';
+        if ($includeLogo) {
+            $logoUrl = self::resolveLogoUrl($siteUrl);
+            if ($logoUrl !== '') {
+                $publisher['logo'] = [
+                    '@type' => 'ImageObject',
+                    'url'   => $logoUrl
+                ];
+            }
+        }
 
-        // 2. Construction de l'entité (Entreprise locale, Personne, etc.)
+        return $publisher;
+    }
+
+    /**
+     * Génère le JSON-LD global du site (@graph : WebSite + Organization/LocalBusiness + sameAs)
+     * Chargé sur toutes les pages (core + plugins frontend) via layout.tpl
+     */
+    public static function generateGlobalGraphJsonLd(
+        string $siteName,
+        string $siteUrl,
+        string $isoLang,
+        string $seoDesc,
+        array $companyInfo,
+        string $logoUrl = ''
+    ): string {
+        $baseUrl     = rtrim($siteUrl, '/') . '/';
+        $companyType = self::getCompanyType($companyInfo);
+        $entityName  = !empty($companyInfo['name']) ? $companyInfo['name'] : $siteName;
+        $resolvedLogo = self::resolveLogoUrl($siteUrl, $logoUrl);
+
         $organization = [
             '@type' => $companyType,
-            '@id'   => $baseUrl . '#' . strtolower($companyType),
-            'name'  => !empty($companyInfo['name']) ? $companyInfo['name'] : $siteName,
-            'url'   => $baseUrl,
-            'logo'  => [
-                '@type' => 'ImageObject',
-                'url'   => $baseUrl . 'img/logo/l_logo-1.png'
-            ]
+            '@id'   => self::getOrganizationId($siteUrl),
+            'name'  => $entityName,
+            'url'   => $baseUrl
         ];
 
-        // 3. Traitement de l'adresse (Basé sur vos clés DB: street, postcode, city)
+        if ($resolvedLogo !== '') {
+            $organization['logo'] = [
+                '@type' => 'ImageObject',
+                'url'   => $resolvedLogo
+            ];
+        }
+
         if (!empty($companyInfo['street']) || !empty($companyInfo['city'])) {
             $organization['address'] = [
                 '@type'           => 'PostalAddress',
                 'streetAddress'   => $companyInfo['street'] ?? '',
                 'postalCode'      => $companyInfo['postcode'] ?? '',
                 'addressLocality' => $companyInfo['city'] ?? '',
-                'addressCountry'  => 'BE' // Belgique par défaut (à adapter si le pays est en DB un jour)
+                'addressCountry'  => $companyInfo['country'] ?? 'BE'
             ];
         }
 
-        // 4. Traitement des Contacts directs (Fortement recommandé pour le SEO Local)
         if (!empty($companyInfo['phone'])) {
             $organization['telephone'] = $companyInfo['phone'];
         } elseif (!empty($companyInfo['mobile'])) {
-            $organization['telephone'] = $companyInfo['mobile']; // Fallback sur le mobile
+            $organization['telephone'] = $companyInfo['mobile'];
         }
 
         if (!empty($companyInfo['mail'])) {
             $organization['email'] = $companyInfo['mail'];
         }
 
-        // 5. Point de contact formel (Service client)
         if (!empty($organization['telephone'])) {
-            $organization['contactPoint'] = [
-                [
-                    '@type'       => 'ContactPoint',
-                    'telephone'   => $organization['telephone'],
-                    'contactType' => 'customer service',
-                    'email'       => $organization['email'] ?? ''
-                ]
+            $contactPoint = [
+                '@type'       => 'ContactPoint',
+                'telephone'   => $organization['telephone'],
+                'contactType' => 'customer service'
             ];
+            if (!empty($organization['email'])) {
+                $contactPoint['email'] = $organization['email'];
+            }
+            $organization['contactPoint'] = [$contactPoint];
         }
 
-        // 6. Informations Légales (TVA)
         if (!empty($companyInfo['tva'])) {
             $organization['vatID'] = $companyInfo['tva'];
         }
 
-        // 7. Réseaux Sociaux (Boucle dynamique sur les clés de votre DB)
-        $sameAs = [];
-        $socialKeys = ['facebook', 'twitter', 'instagram', 'linkedin', 'youtube', 'github', 'tiktok'];
-
-        foreach ($socialKeys as $key) {
-            if (!empty($companyInfo[$key])) {
-                $sameAs[] = $companyInfo[$key];
-            }
-        }
-
+        $sameAs = self::getSocialUrls($companyInfo);
         if (!empty($sameAs)) {
             $organization['sameAs'] = $sameAs;
         }
 
-        // 8. Assemblage final (WebSite + Entité dynamique)
-        $schema = [
-            '@context' => 'https://schema.org',
-            '@graph'   => [
-                [
-                    '@type'       => 'WebSite',
-                    '@id'         => $baseUrl . '#website',
-                    'url'         => $baseUrl,
-                    'name'        => !empty($companyInfo['name']) ? $companyInfo['name'] : $siteName,
-                    'description' => $seoDesc,
-                    'inLanguage'  => $isoLang
-                ],
-                $organization
-            ]
+        $website = [
+            '@type'      => 'WebSite',
+            '@id'        => self::getWebSiteId($siteUrl),
+            'url'        => $baseUrl,
+            'name'       => $entityName,
+            'inLanguage' => $isoLang,
+            'publisher'  => ['@id' => self::getOrganizationId($siteUrl)]
         ];
 
-        return '<script type="application/ld+json">' . "\n" . json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . "\n" . '</script>';
+        if ($seoDesc !== '') {
+            $website['description'] = $seoDesc;
+        }
+
+        $schema = [
+            '@context' => 'https://schema.org',
+            '@graph'   => [$website, $organization]
+        ];
+
+        return self::encodeScript($schema);
+    }
+
+    /**
+     * Alias rétrocompatible
+     */
+    public static function generateHomeGraphJsonLd(string $siteName, string $siteUrl, string $isoLang, string $seoDesc, array $companyInfo): string
+    {
+        return self::generateGlobalGraphJsonLd($siteName, $siteUrl, $isoLang, $seoDesc, $companyInfo);
     }
 
     /**
@@ -137,31 +232,30 @@ class SeoHelper
             }
         }
 
-        $schema = [
+        if (empty($elements)) {
+            return '';
+        }
+
+        return self::encodeScript([
             '@context'        => 'https://schema.org',
             '@type'           => 'ItemList',
             'itemListElement' => $elements
-        ];
-
-        return '<script type="application/ld+json">' . "\n" . json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . "\n" . '</script>';
+        ]);
     }
 
     /**
-     * Génère le JSON-LD global du site web (à placer dans le head de toutes les pages)
+     * Génère un JSON-LD minimal WebSite (conservé pour rétrocompatibilité)
      */
     public static function generateWebSiteJsonLd(string $siteName, string $siteUrl): string
     {
-        $baseUrl = rtrim($siteUrl, '/') . '/';
-
-        $schema = [
+        return self::encodeScript([
             '@context' => 'https://schema.org',
             '@type'    => 'WebSite',
             'name'     => $siteName,
-            'url'      => $baseUrl
-        ];
-
-        return '<script type="application/ld+json">' . "\n" . json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . "\n" . '</script>';
+            'url'      => rtrim($siteUrl, '/') . '/'
+        ]);
     }
+
     /**
      * Génère le JSON-LD FAQPage de manière universelle
      */
@@ -175,13 +269,11 @@ class SeoHelper
 
         foreach ($data as $item) {
             $question = $item['question'] ?? '';
-            $answer = $item['answer'] ?? '';
+            $answer   = $item['answer'] ?? '';
 
             if (!empty($question) && !empty($answer)) {
-                // Nettoyage de la question (texte brut uniquement)
-                $cleanQuestion = trim(preg_replace('/\s+/', ' ', html_entity_decode(stripslashes(strip_tags((string)$question)), ENT_QUOTES, 'UTF-8')));
-
-                $cleanAnswer = trim(preg_replace('/\s+/', ' ', html_entity_decode(stripslashes(strip_tags((string)$answer)), ENT_QUOTES, 'UTF-8')));
+                $cleanQuestion = trim((string)preg_replace('/\s+/', ' ', html_entity_decode(stripslashes(strip_tags((string)$question)), ENT_QUOTES, 'UTF-8')));
+                $cleanAnswer   = trim((string)preg_replace('/\s+/', ' ', html_entity_decode(stripslashes(strip_tags((string)$answer)), ENT_QUOTES, 'UTF-8')));
 
                 $mainEntity[] = [
                     '@type'          => 'Question',
@@ -194,16 +286,21 @@ class SeoHelper
             }
         }
 
-        $schema = [
+        if (empty($mainEntity)) {
+            return '';
+        }
+
+        return self::encodeScript([
             '@context'   => 'https://schema.org',
             '@type'      => 'FAQPage',
             'mainEntity' => $mainEntity
-        ];
+        ]);
+    }
 
-        $jsonFlags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
-
-        return '<script type="application/ld+json">' . "\n" .
-            json_encode($schema, $jsonFlags) .
-            "\n" . '</script>';
+    private static function encodeScript(array $schema): string
+    {
+        return '<script type="application/ld+json">' . "\n"
+            . json_encode($schema, self::JSON_FLAGS)
+            . "\n" . '</script>';
     }
 }

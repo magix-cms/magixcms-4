@@ -4,7 +4,7 @@
 {block name='head:description'}{$seo_desc}{/block}
 
 {block name="head:structured_data"}
-    {$website_json_ld|default:'' nofilter}
+
 {/block}
 
 {block name="styleSheet" append}

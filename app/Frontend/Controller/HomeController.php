@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace App\Frontend\Controller;
 
 use App\Frontend\Db\HomeDb;
-use App\Frontend\Db\CompanyDb;
-use App\Frontend\Model\SeoHelper;
 
 class HomeController extends BaseController
 {
@@ -18,34 +16,27 @@ class HomeController extends BaseController
         // 1. Récupération des données (renverra false si désactivé)
         $homeData = $db->getHomeDataByLang($idLang);
 
-        $companyDb = new CompanyDb();
-        // S'assurer qu'on passe bien un tableau même si vide
-        $companyInfo = $companyDb->getCompanyInfo() ?: [];
-
-        // 2. Fallbacks SEO par défaut
-        $siteName = $companyInfo['name'] ?? 'MagixCMS';
+        // 2. Fallbacks SEO par défaut (réutilise $this->companyInfo chargé par BaseController)
+        $siteName = $this->companyInfo['name'] ?? 'MagixCMS';
         $seoTitle = $siteName;
         $seoDesc  = '';
 
-        // Si la page est publiée, on écrase les fallbacks SEO
         if ($homeData) {
             $seoTitle = !empty($homeData['seo_title_page']) ? $homeData['seo_title_page'] : $siteName;
-            $seoDesc  = $homeData['seo_desc_page'] ?? '';
+            $seoDesc  = (string)($homeData['seo_desc_page'] ?? '');
         }
 
-        // 3. Génération du Rich Snippet (WebSite + Organization) pour l'accueil
-        $siteUrl = $this->view->getTemplateVars('site_url') ?? '';
-        $isoLang = $this->currentLang['iso_lang'] ?? 'fr';
-
-        $jsonLdScript = SeoHelper::generateHomeGraphJsonLd($siteName, $siteUrl, $isoLang, $seoDesc, $companyInfo);
+        // 3. Enrichit la description du nœud WebSite dans le JSON-LD global si renseignée
+        if ($seoDesc !== '') {
+            $this->refreshGlobalJsonLd($seoDesc);
+        }
 
         // 4. Assignation à Smarty
         $this->view->assign([
-            'seo_title'       => $seoTitle,
-            'seo_desc'        => $seoDesc,
-            'home_data'       => $homeData ?: [],
-            'current_c'       => 'home',
-            'website_json_ld' => $jsonLdScript
+            'seo_title' => $seoTitle,
+            'seo_desc'  => $seoDesc,
+            'home_data' => $homeData ?: [],
+            'current_c' => 'home'
         ]);
 
         // 5. Affichage du template

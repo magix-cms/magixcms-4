@@ -7,9 +7,7 @@
     {$page_css = ["home","splide.min"] scope="parent"}
 {/block}
 
-{block name="head:structured_data"}
-    {$website_json_ld|default:'' nofilter}
-{/block}
+{block name="head:structured_data"}{/block}
 
 {block name="main:before"}
     <section class="home-hook-top">
