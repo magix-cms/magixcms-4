@@ -37,5 +37,11 @@
                 <i class="bi bi-github"></i>
             </a>
         {/if}
+
+        {if !empty($companyData.tiktok)}
+            <a href="{$companyData.tiktok}" target="_blank" class="social-icon-link tiktok" title="tiktok">
+                <i class="bi bi-tiktok"></i>
+            </a>
+        {/if}
     </div>
 </div>
