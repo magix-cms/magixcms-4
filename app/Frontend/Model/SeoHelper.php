@@ -82,7 +82,7 @@ class SeoHelper
 
         // 7. Réseaux Sociaux (Boucle dynamique sur les clés de votre DB)
         $sameAs = [];
-        $socialKeys = ['facebook', 'twitter', 'instagram', 'linkedin', 'youtube', 'github'];
+        $socialKeys = ['facebook', 'twitter', 'instagram', 'linkedin', 'youtube', 'github', 'tiktok'];
 
         foreach ($socialKeys as $key) {
             if (!empty($companyInfo[$key])) {

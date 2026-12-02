@@ -149,7 +149,7 @@ class PagesPresenter
         $companyType = $typesMap[$companyInfo['type'] ?? 'org'] ?? 'Organization';
 
         $socials = [];
-        $socialKeys = ['facebook', 'twitter', 'instagram', 'linkedin', 'youtube', 'github'];
+        $socialKeys = ['facebook', 'twitter', 'instagram', 'linkedin', 'youtube', 'github', 'tiktok'];
         foreach ($socialKeys as $key) {
             if (!empty($companyInfo[$key])) {
                 $socials[] = $companyInfo[$key];

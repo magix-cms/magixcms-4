@@ -9,8 +9,7 @@ use Magepattern\Component\Database\QueryBuilder;
 class CompanyDb extends BaseDb
 {
     /**
-     * Récupère toutes les infos sous forme de tableau associatif [ 'email' => '...', 'phone' => '...' ]
-     * Idéal pour injecter directement dans Smarty
+     * Récupère toutes les infos sous forme de tableau associatif [ 'mail' => '...', 'phone' => '...' ]
      */
     public function getCompanyInfo(): array
     {
@@ -31,15 +30,30 @@ class CompanyDb extends BaseDb
     }
 
     /**
-     * Met à jour une valeur spécifique
+     * Met à jour une valeur spécifique ou l'insère si la clé n'existe pas encore en base
      */
     public function updateInfo(string $key, ?string $value): bool
     {
-        $qb = new QueryBuilder();
-        $qb->update('mc_company_info', ['value_info' => $value])
+        $qbCheck = new QueryBuilder();
+        $qbCheck->select(['id_info'])
+            ->from('mc_company_info')
             ->where('name_info = :name', ['name' => $key]);
 
-        return $this->executeUpdate($qb);
+        $exists = $this->executeRow($qbCheck);
+        $qb = new QueryBuilder();
+
+        if ($exists) {
+            $qb->update('mc_company_info', ['value_info' => $value])
+                ->where('name_info = :name', ['name' => $key]);
+            return $this->executeUpdate($qb);
+        }
+
+        $qb->insert('mc_company_info', [
+            'name_info'  => $key,
+            'value_info' => $value
+        ]);
+
+        return $this->executeInsert($qb);
     }
 
     /**
@@ -48,9 +62,8 @@ class CompanyDb extends BaseDb
     public function updateAllInfos(array $data): void
     {
         foreach ($data as $key => $value) {
-            // On nettoie un peu si nécessaire
-            $cleanValue = trim((string)$value);
-            $this->updateInfo($key, $cleanValue);
+            $cleanValue = trim(strip_tags((string)$value));
+            $this->updateInfo((string)$key, $cleanValue !== '' ? $cleanValue : null);
         }
     }
 }

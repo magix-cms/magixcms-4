@@ -430,7 +430,7 @@ INSERT INTO `mc_company_info` (`id_info`, `name_info`, `value_info`) VALUES
 (13, 'mobile', NULL), (14, 'click_to_call', '0'), (15, 'fax', NULL),
 (16, 'languages', 'French'), (17, 'facebook', NULL), (18, 'twitter', NULL),
 (19, 'instagram', NULL), (20, 'linkedin', NULL), (21, 'youtube', NULL),
-(22, 'github', NULL), (23, 'openinghours', '0');
+(22, 'github', NULL), (23, 'openinghours', '0'), (24, 'tiktok', NULL);
 
 CREATE TABLE IF NOT EXISTS `mc_config` (
     `idconfig` smallint UNSIGNED NOT NULL AUTO_INCREMENT,

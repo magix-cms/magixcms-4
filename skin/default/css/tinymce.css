@@ -24976,7 +24976,6 @@ ul.label-list > li::before {
 }
 #footer .social-icon-link.facebook:hover {
   color: #1877F2;
-  border-color: #1877F2;
 }
 #footer .social-icon-link.twitter:hover {
   color: #000000;
@@ -24993,6 +24992,10 @@ ul.label-list > li::before {
 }
 #footer .social-icon-link.github:hover {
   color: #fafafa;
+}
+#footer .social-icon-link.tiktok:hover {
+  color: #ffffff;
+  text-shadow: -1.5px -1px 0 #25F4EE, 1.5px 1px 0 #FE2C55;
 }
 #footer #legal .list-inline-item {
   position: relative;

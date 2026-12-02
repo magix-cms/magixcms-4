@@ -1,3 +1,8 @@
+## [4.0.4] - 2026-12-02
+
+### Ajouté
+- **Réseau social TikTok (`mc_company_info`, `CompanyController`, `CompanyDb`, `SeoHelper`)** : Ajout du champ TikTok dans la configuration entreprise (`company/index.tpl` avec validation par liste blanche et insertion automatique si la clé manque en base), intégration dans la propriété `sameAs` des schémas JSON-LD (`SeoHelper`, `AboutPresenter`, `PagesPresenter`) et affichage dans le widget social du pied de page (`_footer.scss`).
+
 ## [4.0.3] - 2026-11-27
 
 ### Modifié

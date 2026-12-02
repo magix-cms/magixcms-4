@@ -173,6 +173,10 @@
                                 <label class="form-label"><i class="bi bi-github text-dark me-1"></i> Github</label>
                                 <input type="url" class="form-control" name="company[github]" value="{$company_data.github|default:''}">
                             </div>
+                            <div class="col-md-6">
+                                <label class="form-label"><i class="bi bi-tiktok text-dark me-1"></i> TikTok</label>
+                                <input type="url" class="form-control" name="company[tiktok]" value="{$company_data.tiktok|default:''|escape:'html'}" placeholder="https://www.tiktok.com/@votre_compte">
+                            </div>
                         </div>
                     </div>
 

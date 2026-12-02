@@ -111,6 +111,10 @@ class MenuDb extends BaseDb
                 $dataUrl['type'] = 'news';
                 $el['url_link']  = $urlTool->buildUrl($dataUrl);
 
+            } elseif ($type === 'home') {
+                $dataUrl['type'] = 'home';
+                $el['url_link']  = '/';
+
             } else {
                 $el['url_link'] = '#';
             }
