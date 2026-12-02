@@ -1,8 +1,12 @@
 ## [4.0.4] - 2026-12-02
 
 ### Ajouté
-- **Réseau social TikTok (`mc_company_info`, `CompanyController`, `CompanyDb`, `SeoHelper`)** : Ajout du champ TikTok dans la configuration entreprise (`company/index.tpl` avec validation par liste blanche et insertion automatique si la clé manque en base), intégration dans la propriété `sameAs` des schémas JSON-LD (`SeoHelper`, `AboutPresenter`, `PagesPresenter`) et affichage dans le widget social du pied de page (`_footer.scss`).
+- **Réseau social TikTok (`mc_company_info`, `CompanyController`, `CompanyDb`, `SeoHelper`)** : Ajout du champ TikTok dans la configuration entreprise (`company/index.tpl` avec validation par liste blanche et insertion automatique si la clé manque en base), intégration dans la propriété `sameAs` du graphe JSON-LD global (`SeoHelper`) et affichage dans le widget social du pied de page (`_footer.scss`).
 
+### Modifié
+- **Centralisation du JSON-LD global (`SeoHelper`, `BaseController`, `HomeController`, `layout.tpl`)** : Génération unique du graphe Schema.org global (`@graph` associant `#website` et `#organization` avec logo actif issu de `LogoDb`, coordonnées, TVA et réseaux sociaux `sameAs`) dans `BaseController::initGlobalData()` et injection dans `layout.tpl` (`{$global_json_ld nofilter}`), rendant les données structurées globales disponibles sur tous les modules core ainsi que sur les pages de plugins frontend.
+- **Unification de la référence éditeur dans les Presenters (`AboutPresenter`, `PagesPresenter`, `CategoryPresenter`, `NewsPresenter`)** : Remplacement des constructions dupliquées de `publisher` par `SeoHelper::buildPublisherReference()` et liaison `isPartOf` vers `#website`, sans altérer les schémas propres à chaque module (`WebPage`, `CollectionPage`, `NewsArticle`, `Event`), tout en complétant les types d'entités et le logo dynamique dans `NewsPresenter`.
+- 
 ## [4.0.3] - 2026-11-27
 
 ### Modifié
