@@ -66,7 +66,8 @@ class AboutDb extends BaseDb
             ->from('mc_about_img', 'img')
             ->leftJoin('mc_about_img_content', 'imgc', 'img.id_img = imgc.id_img AND imgc.id_lang = ' . (int)$idLang)
             ->where('img.id_about = :id', ['id' => $idAbout])
-            ->orderBy('img.order_img', 'ASC');
+            ->orderBy('img.order_img', 'ASC')
+            ->orderBy('img.id_img', 'ASC');
 
         $cacheKey = $cache->generateKey($qb->getSql(), $qb->getParams(), 'about');
         $data = $cache->get($cacheKey);
@@ -95,7 +96,8 @@ class AboutDb extends BaseDb
             ->leftJoin('mc_about_img', 'img', 'a.id_about = img.id_about AND img.default_img = 1')
             ->leftJoin('mc_about_img_content', 'imgc', 'img.id_img = imgc.id_img AND imgc.id_lang = ' . (int)$idLang)
             ->where('a.id_parent = :id AND ac.published_about = 1', ['id' => $idParent])
-            ->orderBy('a.order_about', 'ASC');
+            ->orderBy('a.order_about', 'ASC')
+            ->orderBy('a.id_about', 'ASC');
 
         $overrides = HookManager::triggerFilter('extendAboutList', []);
         if (!empty($overrides)) {

@@ -106,7 +106,12 @@ class ProductDb extends BaseDb
         }
 
         if (!empty($filters['order_by'])) {
-            $qb->orderBy($filters['order_by'], $filters['order_dir'] ?? 'ASC');
+            $qb->orderBy($filters['order_by'], $filters['order_dir'] ?? 'ASC')
+                ->orderBy('p.id_product', 'ASC');
+        } elseif (!empty($filters['id_cat'])) {
+            // Ordre Drag & Drop de la catégorie (table mc_catalog), puis ID croissant par défaut
+            $qb->orderBy('cat_rel.order_p', 'ASC')
+                ->orderBy('p.id_product', 'ASC');
         } else {
             $qb->orderBy('p.id_product', 'DESC');
         }
@@ -175,7 +180,16 @@ class ProductDb extends BaseDb
             }
         }
 
-        $qb->orderBy($filters['order_by'] ?? 'p.id_product', $filters['order_dir'] ?? 'DESC');
+        if (!empty($filters['order_by'])) {
+            $qb->orderBy($filters['order_by'], $filters['order_dir'] ?? 'ASC')
+                ->orderBy('p.id_product', 'ASC');
+        } elseif (!empty($filters['id_cat'])) {
+            // Ordre Drag & Drop de la catégorie (table mc_catalog), puis ID croissant par défaut
+            $qb->orderBy('cat_rel.order_p', 'ASC')
+                ->orderBy('p.id_product', 'ASC');
+        } else {
+            $qb->orderBy('p.id_product', 'DESC');
+        }
 
         $page  = max(1, (int)($filters['page'] ?? 1));
         $limit = max(1, (int)($filters['limit'] ?? 20));
@@ -282,7 +296,8 @@ class ProductDb extends BaseDb
             ->from('mc_catalog_product_img', 'i')
             ->leftJoin('mc_catalog_product_img_content', 'ic', 'i.id_img = ic.id_img AND ic.id_lang = ' . (int)$idLang)
             ->where('i.id_product = :id', ['id' => $idProduct])
-            ->orderBy('i.order_img', 'ASC');
+            ->orderBy('i.order_img', 'ASC')
+            ->orderBy('i.id_img', 'ASC');
 
         $cacheKey = $cache->generateKey($qb->getSql(), $qb->getParams(), 'product');
         $cachedData = $cache->get($cacheKey);
@@ -334,7 +349,8 @@ class ProductDb extends BaseDb
             }
         }
 
-        $qb->orderBy('rel.order_rel', 'ASC');
+        $qb->orderBy('rel.order_rel', 'ASC')
+            ->orderBy('p.id_product', 'ASC');
 
         $cacheKey = $cache->generateKey($qb->getSql(), $qb->getParams(), 'product');
         $cachedData = $cache->get($cacheKey);

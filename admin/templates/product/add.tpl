@@ -135,7 +135,12 @@
                                                 </div>
                                             </div>
                                         </div>
-
+                                        <div class="row mb-3">
+                                            <div class="col-md-9">
+                                                <label for="longname_p_{$id}" class="form-label fw-medium">Nom complet / Long</label>
+                                                <input type="text" class="form-control" id="longname_p_{$id}" name="longname_p[{$id}]" value="" maxlength="125" />
+                                            </div>
+                                        </div>
                                         <div class="row mb-3">
                                             <div class="col-md-9">
                                                 <label for="url_p_{$id}" class="form-label fw-medium">URL personnalisée (Slug)</label>

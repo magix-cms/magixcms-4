@@ -60,7 +60,8 @@ class CatalogDb extends BaseDb
             ->where('(c.id_parent IS NULL OR c.id_parent = 0)')
             ->where('cc.id_lang = :lang', ['lang' => $idLang])
             ->where('cc.published_cat = 1')
-            ->orderBy('c.order_cat', 'ASC');
+            ->orderBy('c.order_cat', 'ASC')
+            ->orderBy('c.id_cat', 'ASC');
 
         $cacheKey = $cache->generateKey($qb->getSql(), $qb->getParams(), 'catalog');
         $cachedData = $cache->get($cacheKey);

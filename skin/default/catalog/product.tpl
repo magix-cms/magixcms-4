@@ -75,6 +75,10 @@
                             <span class="badge bg-success bg-opacity-10 text-success fs-6 fw-normal border border-success">
                                 <i class="bi bi-check-circle me-1"></i> {#product_stock_in#}
                             </span>
+                        {elseif $product.availability_p === 'PreOrder'}
+                            <span class="badge bg-warning bg-opacity-10 text-warning-emphasis fs-6 fw-normal border border-warning">
+                                <i class="bi bi-bookmark-check me-1"></i> {#product_stock_preorder#}
+                            </span>
                         {elseif $product.availability_p === 'OutOfStock'}
                             <span class="badge bg-danger bg-opacity-10 text-danger fs-6 fw-normal border border-danger">
                                 <i class="bi bi-x-circle me-1"></i> {#product_stock_out#}
@@ -84,7 +88,7 @@
 
                 </div>
 
-                <h1 class="display-4 fw-bold text-dark mb-3">{$product.name}</h1>
+                <h1 class="display-4 fw-bold text-dark mb-3">{$product.longname|default:$product.name}</h1>
 
                 {*{if !empty($product.resume)}
                     <p class="lead text-muted">{$product.resume}</p>
@@ -100,7 +104,68 @@
                 <div class="content-formatted">
                     {$product.content|default:'' nofilter}
                 </div>
+                {* --- CARACTÉRISTIQUES TECHNIQUES (DIMENSIONS & POIDS) --- *}
+                {$has_width  = (($product.width_p|default:0) > 0)}
+                {$has_height = (($product.height_p|default:0) > 0)}
+                {$has_depth  = (($product.depth_p|default:0) > 0)}
+                {$has_weight = (($product.weight_p|default:0) > 0)}
 
+                {if $has_width || $has_height || $has_depth || $has_weight}
+                    <div class="product-specs mt-4 pt-4 border-top">
+                        <h2 class="h6 fw-bold mb-3">{#product_specs_title#}</h2>
+                        <div class="row g-2">
+
+                            {if $has_width}
+                                <div class="col-6 col-sm-3">
+                                    <div class="bg-body-tertiary border rounded p-3 text-center h-100">
+                                        <i class="bi bi-arrow-left-right text-muted d-block mb-1 fs-5" aria-hidden="true"></i>
+                                        <span class="d-block small text-muted">{#product_width#}</span>
+                                        <strong class="text-dark">
+                                            {$product.width_p|number_format:2:',':' '|replace:',00':''} cm
+                                        </strong>
+                                    </div>
+                                </div>
+                            {/if}
+
+                            {if $has_height}
+                                <div class="col-6 col-sm-3">
+                                    <div class="bg-body-tertiary border rounded p-3 text-center h-100">
+                                        <i class="bi bi-arrow-down-up text-muted d-block mb-1 fs-5" aria-hidden="true"></i>
+                                        <span class="d-block small text-muted">{#product_height#}</span>
+                                        <strong class="text-dark">
+                                            {$product.height_p|number_format:2:',':' '|replace:',00':''} cm
+                                        </strong>
+                                    </div>
+                                </div>
+                            {/if}
+
+                            {if $has_depth}
+                                <div class="col-6 col-sm-3">
+                                    <div class="bg-body-tertiary border rounded p-3 text-center h-100">
+                                        <i class="bi bi-arrows-angle-expand text-muted d-block mb-1 fs-5" aria-hidden="true"></i>
+                                        <span class="d-block small text-muted">{#product_depth#}</span>
+                                        <strong class="text-dark">
+                                            {$product.depth_p|number_format:2:',':' '|replace:',00':''} cm
+                                        </strong>
+                                    </div>
+                                </div>
+                            {/if}
+
+                            {if $has_weight}
+                                <div class="col-6 col-sm-3">
+                                    <div class="bg-body-tertiary border rounded p-3 text-center h-100">
+                                        <i class="bi bi-box-seam text-muted d-block mb-1 fs-5" aria-hidden="true"></i>
+                                        <span class="d-block small text-muted">{#product_weight#}</span>
+                                        <strong class="text-dark">
+                                            {$product.weight_p|number_format:2:',':' '|replace:',00':''} kg
+                                        </strong>
+                                    </div>
+                                </div>
+                            {/if}
+
+                        </div>
+                    </div>
+                {/if}
                 {* --- DOCUMENTS JOINTS --- *}
                 {if !empty($product.documents)}
                     <div class="mt-5 pt-4 border-top">

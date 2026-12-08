@@ -95,7 +95,7 @@
                 <div class="col-12 mb-4">
                     <h2 class="fw-bold text-dark mb-4">{#catalog_category_products#}</h2>
                 </div>
-                {include file="catalog/loop/product-grid.tpl" data=$category.products classType="normal"}
+                {include file="catalog/loop/product-grid.tpl" data=$category.products classType="normal" showAvailability=false}
             </div>
         {elseif (!isset($category.subdata) || $category.subdata|count == 0)}
             <div class="alert alert-info text-center mt-5 p-4 shadow-sm border-0">

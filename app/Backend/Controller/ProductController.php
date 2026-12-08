@@ -313,7 +313,7 @@ class ProductController extends BaseController
 
                 $contentData = [
                     'name_p'       => FormTool::simpleClean($nameProduct),
-                    'longname_p'   => FormTool::simpleClean($_POST['longname_p'][$idLang] ?? ''),
+                    'longname_p'   => mb_substr(FormTool::simpleClean($_POST['longname_p'][$idLang] ?? ''), 0, 125, 'UTF-8'),
                     'url_p'        => $urlProduct,
                     'resume_p'     => $_POST['resume_p'][$idLang] ?? '',
                     'content_p'    => $_POST['content_p'][$idLang] ?? '',
@@ -321,7 +321,7 @@ class ProductController extends BaseController
                     'seo_desc_p'   => FormTool::simpleClean($_POST['seo_desc_p'][$idLang] ?? ''),
                     'link_label_p' => FormTool::simpleClean($_POST['link_label_p'][$idLang] ?? ''),
                     'link_title_p' => FormTool::simpleClean($_POST['link_title_p'][$idLang] ?? ''),
-                    'published_p'  => isset($_POST['published_p'][$idLang]) ? 1 : 0
+                    'published_p'  => ((int)($_POST['published_p'][$idLang] ?? 0) === 1) ? 1 : 0
                 ];
 
                 $db->saveProductContent($idProduct, $idLang, $contentData);

@@ -59,7 +59,8 @@ class NewsDb extends BaseDb
             ->leftJoin('mc_news_img_content', 'ic', 'i.id_img = ic.id_img AND ic.id_lang = ' . (int)$idLang)
             ->where('i.id_news = :id', ['id' => $idNews])
             ->where('i.default_img = 0')
-            ->orderBy('i.order_img', 'ASC');
+            ->orderBy('i.order_img', 'ASC')
+            ->orderBy('i.id_img', 'ASC');
 
         return $this->executeAll($qb) ?: [];
     }
@@ -173,15 +174,18 @@ class NewsDb extends BaseDb
             if ($filters['is_event'] === true) {
                 // Mode AGENDA : Uniquement les évènements + Tri par date d'évènement
                 $qb->where('n.date_event_start IS NOT NULL');
-                $qb->orderBy('n.date_event_start', 'ASC');
+                $qb->orderBy('n.date_event_start', 'ASC')
+                    ->orderBy('n.id_news', 'ASC');
             } else {
                 // Mode BLOG : Uniquement les news classiques + Tri par date de publication
                 $qb->where('n.date_event_start IS NULL');
-                $qb->orderBy('n.date_publish', 'DESC');
+                $qb->orderBy('n.date_publish', 'DESC')
+                    ->orderBy('n.id_news', 'DESC');
             }
         } else {
             // Mode MIXTE (Comportement historique : on affiche tout)
-            $qb->orderBy('n.date_publish', 'DESC');
+            $qb->orderBy('n.date_publish', 'DESC')
+                ->orderBy('n.id_news', 'DESC');
         }
 
         // OVERRIDE
@@ -289,7 +293,8 @@ class NewsDb extends BaseDb
             ->where('n.date_event_start IS NOT NULL')
             ->where('YEAR(n.date_event_start) = :year', ['year' => $year])
             ->where('MONTH(n.date_event_start) = :month', ['month' => $month])
-            ->orderBy('n.date_event_start', 'ASC');
+            ->orderBy('n.date_event_start', 'ASC')
+            ->orderBy('n.id_news', 'ASC');
 
         $cacheKey = $cache->generateKey($qb->getSql(), $qb->getParams(), 'calendar_events_v4');
         $cachedData = $cache->get($cacheKey);

@@ -94,7 +94,8 @@ class CategoryDb extends BaseDb
             ->leftJoin('mc_catalog_cat_img_content', 'ic', 'i.id_img = ic.id_img AND ic.id_lang = ' . (int)$idLang)
             ->where('c.id_parent = :parent', ['parent' => $parentId])
             ->where('cc.published_cat = 1')
-            ->orderBy('c.order_cat', 'ASC');
+            ->orderBy('c.order_cat', 'ASC')
+            ->orderBy('c.id_cat', 'ASC');
 
         //  OVERRIDE
         $overrides = HookManager::triggerFilter('extendCategoryList', []);

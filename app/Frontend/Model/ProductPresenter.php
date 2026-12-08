@@ -49,12 +49,17 @@ class ProductPresenter
             $promoPercentage = 0;
         }
 
+        $allowedAvailability = ['InStock', 'OutOfStock', 'PreOrder'];
+        $rawAvailability = (string)($row['availability_p'] ?? '');
+        $availability = in_array($rawAvailability, $allowedAvailability, true) ? $rawAvailability : 'InStock';
+
         $data = [
             'id'                       => $row['id_product'] ?? null,
             'name'                     => $row['name_p'] ?? '',
             'reference'                => $row['reference_p'] ?? '',
+            'longname'                 => $row['longname_p'] ?? '',
             'ean_p'                    => $row['ean_p'] ?? '', //  Ajout de l'EAN
-            'availability_p'           => $row['availability_p'] ?? 'InStock', //  Ajout du stock
+            'availability_p'           => $availability,
             // --- Variables de prix ---
             'price_final'              => round($effectivePriceFinal, 2), // Le vrai prix final (promo ou non)
             'price_formatted'          => number_format($effectivePriceFinal, 2, ',', ' '),
@@ -97,7 +102,8 @@ class ProductPresenter
         $data['json_ld'] = self::generateJsonLd($data, $data['img'], $siteUrl, $companyInfo);
 
         $knownKeys = array_flip([
-            'id_product', 'name_p', 'reference_p', 'price_p', 'resume_p', 'content_p',
+            'id_product', 'name_p', 'longname_p', 'reference_p', 'price_p', 'price_promo_p',
+            'ean_p', 'availability_p', 'resume_p', 'content_p', 'link_label_p', 'link_title_p',
             'default_id_cat', 'id_cat', 'default_url_cat', 'url_cat', 'name_cat',
             'url_p', 'seo_title_p', 'seo_desc_p', 'name_img', 'alt_img', 'title_img',
             'id_lang', 'published_p', 'last_update', 'id_img'
@@ -171,7 +177,7 @@ class ProductPresenter
                 'priceCurrency' => 'EUR',
                 //  On envoie à Google le prix FINAL (TTC ou HT selon le site)
                 'price'         => number_format((float)$data['price_final'], 2, '.', ''),
-                'availability'  => 'https://schema.org/InStock'
+                'availability'  => 'https://schema.org/' . ($data['availability_p'] ?: 'InStock')
             ]
         ];
 

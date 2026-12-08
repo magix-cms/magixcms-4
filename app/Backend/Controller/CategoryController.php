@@ -318,7 +318,7 @@ class CategoryController extends BaseController
                     'seo_desc_cat'   => FormTool::simpleClean($_POST['seo_desc_cat'][$idLang] ?? ''),
                     'link_label_cat' => FormTool::simpleClean($_POST['link_label_cat'][$idLang] ?? ''),
                     'link_title_cat' => FormTool::simpleClean($_POST['link_title_cat'][$idLang] ?? ''),
-                    'published_cat'  => isset($_POST['published_cat'][$idLang]) ? 1 : 0
+                    'published_cat'  => ((int)($_POST['published_cat'][$idLang] ?? 0) === 1) ? 1 : 0
                 ];
 
                 $db->saveCategoryContent($idCat, $idLang, $contentData);

@@ -77,7 +77,8 @@ class PagesDb extends BaseDb
             ->from('mc_cms_page_img', 'i')
             ->leftJoin('mc_cms_page_img_content', 'ic', 'i.id_img = ic.id_img AND ic.id_lang = ' . (int)$idLang)
             ->where('i.id_pages = :id', ['id' => $idPages])
-            ->orderBy('i.order_img', 'ASC');
+            ->orderBy('i.order_img', 'ASC')
+            ->orderBy('i.id_img', 'ASC');
 
         $cacheKey = $cache->generateKey($qb->getSql(), $qb->getParams(), 'pages');
         $data = $cache->get($cacheKey);
@@ -118,7 +119,8 @@ class PagesDb extends BaseDb
             ->leftJoin('mc_cms_page_img_content', 'ic', 'i.id_img = ic.id_img AND ic.id_lang = ' . (int)$idLang)
             ->where('p.id_parent = :parent', ['parent' => $parentId])
             ->where('c.published_pages = 1')
-            ->orderBy('p.order_pages', 'ASC');
+            ->orderBy('p.order_pages', 'ASC')
+            ->orderBy('p.id_pages', 'ASC');
 
         //  OVERRIDE
         $overrides = HookManager::triggerFilter('extendPagesList', []);

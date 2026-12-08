@@ -17,6 +17,8 @@
     {$animate = $animate|default:false}
     {* Choix par défaut parmi : fade-up, fade-down, fade-left, fade-right, zoom-in *}
     {$animType = $animType|default:'fade-up'}
+    {* Affichage du badge de disponibilité (activable par paramètre d'inclusion) *}
+    {$showAvailability = $showAvailability|default:false}
 {/strip}
 
 {if isset($data) && $data|count > 0}
@@ -30,6 +32,22 @@
                             <span class="badge bg-danger position-absolute top-0 start-0 m-2 z-1 shadow-sm">
                                 -{$item.promo_percent}%
                             </span>
+                        {/if}
+
+                        {if $showAvailability && !empty($item.availability_p)}
+                            {if $item.availability_p === 'InStock'}
+                                <span class="badge bg-success availability-badge">
+                                    <i class="bi bi-check-circle me-1"></i>{#product_stock_in#|default:'En stock'}
+                                </span>
+                            {elseif $item.availability_p === 'OutOfStock'}
+                                <span class="badge bg-danger availability-badge">
+                                    <i class="bi bi-x-circle me-1"></i>{#product_stock_out#|default:'Rupture de stock'}
+                                </span>
+                            {elseif $item.availability_p === 'PreOrder'}
+                                <span class="badge bg-warning text-dark availability-badge">
+                                    <i class="bi bi-clock me-1"></i>{#product_stock_preorder#|default:'Pré-commande'}
+                                </span>
+                            {/if}
                         {/if}
 
                         {include file="components/img.tpl" img=$item.img size="medium" responsiveC=true lazy=$lazy}

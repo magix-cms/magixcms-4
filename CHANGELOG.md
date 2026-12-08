@@ -2,11 +2,19 @@
 
 ### Ajouté
 - **Réseau social TikTok (`mc_company_info`, `CompanyController`, `CompanyDb`, `SeoHelper`)** : Ajout du champ TikTok dans la configuration entreprise (`company/index.tpl` avec validation par liste blanche et insertion automatique si la clé manque en base), intégration dans la propriété `sameAs` du graphe JSON-LD global (`SeoHelper`) et affichage dans le widget social du pied de page (`_footer.scss`).
+- **Catalogue — Nom complet / long des produits (`product/add.tpl`, `product/edit.tpl`, `ProductPresenter`, `catalog/product.tpl`)** : Ajout du champ `longname_p` (`varchar(125)`) dans les formulaires d'ajout et d'édition produit, exposition de la clé standard `$product.longname` dans `ProductPresenter::format()` et affichage dans le `<h1>` de la fiche produit avec repli sur `$product.name`.
+- **Vignettes produits — Badge de disponibilité (`product-grid.tpl`, SCSS)** : Ajout du paramètre d'inclusion `showAvailability` et d'un badge dédié (`.availability-badge` positionné en bas à gauche sur `.product-card` et `.product-card-large` sans collision avec la promo ni la catégorie) affichant le statut du stock (`InStock`, `OutOfStock`, `PreOrder`).
 
 ### Modifié
 - **Centralisation du JSON-LD global (`SeoHelper`, `BaseController`, `HomeController`, `layout.tpl`)** : Génération unique du graphe Schema.org global (`@graph` associant `#website` et `#organization` avec logo actif issu de `LogoDb`, coordonnées, TVA et réseaux sociaux `sameAs`) dans `BaseController::initGlobalData()` et injection dans `layout.tpl` (`{$global_json_ld nofilter}`), rendant les données structurées globales disponibles sur tous les modules core ainsi que sur les pages de plugins frontend.
 - **Unification de la référence éditeur dans les Presenters (`AboutPresenter`, `PagesPresenter`, `CategoryPresenter`, `NewsPresenter`)** : Remplacement des constructions dupliquées de `publisher` par `SeoHelper::buildPublisherReference()` et liaison `isPartOf` vers `#website`, sans altérer les schémas propres à chaque module (`WebPage`, `CollectionPage`, `NewsArticle`, `Event`), tout en complétant les types d'entités et le logo dynamique dans `NewsPresenter`.
-- 
+- **Disponibilité dynamique dans le JSON-LD Produit (`ProductPresenter`)** : Validation par liste blanche de `availability_p` et transmission dynamique de `https://schema.org/{availability_p}` dans `offers.availability` au lieu de la valeur fixe `InStock`.
+
+### Corrigé
+- **Statut de publication des catégories et produits (`CategoryController`, `ProductController`)** : Remplacement de `isset($_POST['published_*'][$idLang])` par une comparaison stricte `((int)($_POST['published_*'][$idLang] ?? 0) === 1)` dans `saveTranslations()`, corrigeant la mise en ligne forcée provoquée par le champ caché `value="0"` lors de la création ou de la dépublication.
+- **Sous-catégories dans le menu frontend (`MenuDb::getSubCategories`)** : Correction de l'alias de table dans la clause `WHERE` (`cc.published_cat = 1` sur `mc_catalog_cat_content` au lieu de `c.published_cat = 1` sur `mc_catalog_cat`).
+- **Tris SQL déterministes et ordre des produits par catégorie (`CategoryDb`, `MenuDb`, `ProductDb`, `AboutDb`, `PagesDb`, `NewsDb`)** : Ajout de tris secondaires sur les clés primaires (`id_cat`, `id_product`, `id_pages`, `id_about`, `id_news`, `id_link`, `id_img`) en cas d'égalité sur `order_*` ou sur les dates de publication, et prise en compte de l'ordre d'association catégorie dans `ProductDb`.
+
 ## [4.0.3] - 2026-11-27
 
 ### Modifié

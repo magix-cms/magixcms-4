@@ -57,7 +57,7 @@ class MenuDb extends BaseDb
             ->leftJoin('mc_cms_page_content', 'cms_c', "m.type_link = 'pages' AND m.id_page = cms_c.id_pages AND cms_c.id_lang = {$idLang} AND cms_c.published_pages = 1")
             ->leftJoin('mc_about_content', 'ab_c', "m.type_link = 'about_page' AND m.id_page = ab_c.id_about AND ab_c.id_lang = {$idLang} AND ab_c.published_about = 1")
             ->leftJoin('mc_catalog_cat_content', 'cat_c', "m.type_link = 'category' AND m.id_page = cat_c.id_cat AND cat_c.id_lang = {$idLang} AND cat_c.published_cat = 1")
-            ->orderBy('m.id_parent, m.order_link');
+            ->orderBy('m.id_parent ASC, m.order_link ASC, m.id_link ASC');
 
         $elements = $this->executeAll($qb) ?: [];
         $filteredElements = []; //  Nouveau tableau pour stocker les liens valides
@@ -136,7 +136,8 @@ class MenuDb extends BaseDb
             ->join('mc_cms_page_content', 'c', 'p.id_pages = c.id_pages AND c.id_lang = ' . $idLang)
             ->where('p.id_parent = ' . $idParentPage)
             ->where('c.published_pages = 1')
-            ->orderBy('p.order_pages', 'ASC');
+            ->orderBy('p.order_pages', 'ASC')
+            ->orderBy('p.id_pages', 'ASC');
             //->orderBy('p.id_parent, p.id_pages');
 
         $elements = $this->executeAll($qb) ?: [];
@@ -153,7 +154,7 @@ class MenuDb extends BaseDb
             ->join('mc_about_content', 'c', 'a.id_about = c.id_about AND c.id_lang = ' . (int)$idLang)
             ->where('a.id_parent = ' . (int)$idParentAbout)
             ->where('c.published_about = 1')
-            ->orderBy('a.id_parent, a.order_about');
+            ->orderBy('a.id_parent ASC, a.order_about ASC, a.id_about ASC');
 
         $elements = $this->executeAll($qb) ?: [];
         return $this->buildGenericTree($elements, 'id_about');
@@ -168,8 +169,8 @@ class MenuDb extends BaseDb
             //  INNER JOIN : Filtre les enfants non traduits
             ->join('mc_catalog_cat_content', 'cc', 'c.id_cat = cc.id_cat AND cc.id_lang = ' . (int)$idLang)
             ->where('c.id_parent = ' . (int)$idParentCat)
-            ->where('c.published_cat = 1')
-            ->orderBy('c.id_parent, c.order_cat');
+            ->where('cc.published_cat = 1')
+            ->orderBy('c.id_parent ASC, c.order_cat ASC, c.id_cat ASC');
 
         $elements = $this->executeAll($qb) ?: [];
         return $this->buildGenericTree($elements, 'id_cat');
