@@ -57,7 +57,7 @@ class NewsHomeController extends BaseController
                 $content   = $values['content_page'] ?? '';
                 $seoTitle  = $values['seo_title_page'] ?? '';
                 $seoDesc   = $values['seo_desc_page'] ?? '';
-                $published = isset($values['published']) ? 1 : 0;
+                $published = ((int)($values['published'] ?? 0) === 1) ? 1 : 0;
 
                 $data = [
                     'title_page'     => FormTool::simpleClean($title),

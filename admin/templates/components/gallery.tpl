@@ -1,7 +1,7 @@
 {* Fichier : components/gallery.tpl *}
 
 {* 1. L'ASTUCE MAGIQUE : On unifie tous les identifiants possibles dans une seule variable *}
-{$resolved_id = $item_id|default:$id_pages|default:$id_cat|default:$id_about|default:$id_product|default:0}
+{$resolved_id = $item_id|default:$id_pages|default:$id_cat|default:$id_about|default:$id_product|default:$id_news|default:0}
 
 <div class="row g-3" id="gallery-grid">
     {if isset($images) && !empty($images)}

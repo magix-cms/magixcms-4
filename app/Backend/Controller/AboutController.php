@@ -354,7 +354,10 @@ class AboutController extends BaseController
     public function processDeleteImage(): void
     {
         $ids = $_POST['ids'] ?? [];
-        $idAbout = (int)($_POST['id_pages'] ?? 0);
+        if (empty($ids) && isset($_POST['id_img'])) {
+            $ids = [$_POST['id_img']];
+        }
+        $idAbout = (int)($_POST['id_about'] ?? $_POST['id_pages'] ?? 0);
 
         if (!empty($ids)) {
             $db = new AboutDb();
@@ -408,6 +411,10 @@ class AboutController extends BaseController
     }
 
     public function delete(): void {
+        $rawToken = $_POST['hashtoken'] ?? $_GET['hashtoken'] ?? '';
+        if (!$this->session->validateToken(str_replace(' ', '+', $rawToken))) {
+            $this->jsonResponse(false, 'Session expirée.');
+        }
         $ids = $_POST['ids'] ?? [$_POST['id'] ?? null];
         $cleanIds = array_filter(array_map('intval', (array)$ids));
 
@@ -423,6 +430,10 @@ class AboutController extends BaseController
     }
 
     public function reorder(): void {
+        $rawToken = $_POST['hashtoken'] ?? $_GET['hashtoken'] ?? '';
+        if (!$this->session->validateToken(str_replace(' ', '+', $rawToken))) {
+            $this->jsonResponse(false, 'Session expirée.');
+        }
         $input = file_get_contents('php://input');
         $data = $this->json->decode($input);
         if (isset($data['order']) && is_array($data['order'])) {

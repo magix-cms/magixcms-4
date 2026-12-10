@@ -8,6 +8,7 @@ use App\Backend\Db\NewsTagDb;
 use App\Backend\Db\LangDb;
 use Magepattern\Component\HTTP\Request;
 use Magepattern\Component\Tool\FormTool;
+use App\Component\Cache\CacheManager;
 
 class NewsTagController extends BaseController
 {
@@ -106,6 +107,7 @@ class NewsTagController extends BaseController
         $newId = $db->insertTag($data);
 
         if ($newId) {
+            CacheManager::clearFrontend('news_list');
             $this->jsonResponse(true, 'Le tag a été ajouté.', ['type' => 'add', 'id' => $newId]);
         } else {
             $this->jsonResponse(false, 'Erreur lors de la création du tag.');
@@ -153,6 +155,7 @@ class NewsTagController extends BaseController
         }
 
         if ($db->updateTag($id, $data)) {
+            CacheManager::clearFrontend('news_list');
             $this->jsonResponse(true, 'Le tag a été mis à jour.', ['type' => 'update']);
         } else {
             $this->jsonResponse(false, 'Erreur lors de la mise à jour.');
@@ -161,11 +164,17 @@ class NewsTagController extends BaseController
 
     public function delete(): void
     {
+        $rawToken = $_POST['hashtoken'] ?? $_GET['hashtoken'] ?? '';
+        if (!$this->session->validateToken(str_replace(' ', '+', $rawToken))) {
+            $this->jsonResponse(false, 'Session expirée.');
+        }
+
         $ids = $_POST['ids'] ?? [$_POST['id'] ?? null];
         $cleanIds = array_filter(array_map('intval', (array)$ids));
 
         if (!empty($cleanIds)) {
             if ((new NewsTagDb())->deleteTags($cleanIds)) {
+                CacheManager::clearFrontend('news_list');
                 $this->jsonResponse(true, 'Tag(s) supprimé(s).');
             }
         }

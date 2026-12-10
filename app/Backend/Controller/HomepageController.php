@@ -18,6 +18,7 @@ class HomepageController extends BaseController
 
         if (Request::isMethod('POST') && Request::isGet('action') && $_GET['action'] === 'edit') {
             $this->processSave($homeDb);
+            return;
         }
 
         // 2. Chargement des données
@@ -55,7 +56,7 @@ class HomepageController extends BaseController
                 $content   = $values['content_page'] ?? '';
                 $seoTitle  = $values['seo_title_page'] ?? '';
                 $seoDesc   = $values['seo_desc_page'] ?? '';
-                $published = isset($values['published']) ? 1 : 0;
+                $published = ((int)($values['published'] ?? 0) === 1) ? 1 : 0;
 
                 $data = [
                     'title_page'     => FormTool::simpleClean($title),
@@ -76,7 +77,7 @@ class HomepageController extends BaseController
             }
 
             if ($success) {
-                $db->clearPublicSqlCache('homepage');
+                CacheManager::clearFrontend('homepage');
 
                 $this->jsonResponse(true, 'Mise à jour réussie.', [
                     'type' => 'update',

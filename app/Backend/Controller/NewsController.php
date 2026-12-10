@@ -201,7 +201,7 @@ class NewsController extends BaseController
             'date_publish'     => !empty($_POST['date_publish']) ? $_POST['date_publish'] : null,
             'date_event_start' => !empty($_POST['date_event_start']) ? $_POST['date_event_start'] : null,
             'date_event_end'   => !empty($_POST['date_event_end']) ? $_POST['date_event_end'] : null,
-            'is_online_event'  => isset($_POST['is_online_event']) ? 1 : 0
+            'is_online_event'  => ((int)($_POST['is_online_event'] ?? 0) === 1) ? 1 : 0
         ];
 
         $newId = $db->insertNewsStructure($mainData);
@@ -247,6 +247,7 @@ class NewsController extends BaseController
         if ($success) {
             //  Appel au manager global
             CacheManager::clearFrontend('news_list');
+            CacheManager::clearFrontend('calendar_events_v4');
 
             $this->jsonResponse(true, 'Actualité créée avec succès.', [
                 'success' => true,
@@ -314,14 +315,14 @@ class NewsController extends BaseController
 
         $success = true;
         $publicUrls = [];
-        $activeLangs = (new LangDb())->getFrontendLanguages();
+        $activeLangs = (new LangDb())->fetchLanguages();
         $controller = StringTool::strtolower($_GET['controller'] ?? 'news');
 
         $mainData = [
             'date_publish'     => !empty($_POST['date_publish']) ? $_POST['date_publish'] : null,
             'date_event_start' => !empty($_POST['date_event_start']) ? $_POST['date_event_start'] : null,
             'date_event_end'   => !empty($_POST['date_event_end']) ? $_POST['date_event_end'] : null,
-            'is_online_event'  => isset($_POST['is_online_event']) ? 1 : 0
+            'is_online_event'  => ((int)($_POST['is_online_event'] ?? 0) === 1) ? 1 : 0
         ];
 
         $rawDate = $mainData['date_publish'] ?: 'now';
@@ -377,6 +378,7 @@ class NewsController extends BaseController
         if ($success) {
             //  Appel au manager global
             CacheManager::clearFrontend('news_list');
+            CacheManager::clearFrontend('calendar_events_v4');
 
             $this->jsonResponse(true, 'Actualité mise à jour avec succès.', [
                 'success'     => true,
@@ -393,7 +395,7 @@ class NewsController extends BaseController
     {
         if (ob_get_length()) ob_clean();
 
-        $token = $_GET['hashtoken'] ?? '';
+        $token = $_POST['hashtoken'] ?? $_GET['hashtoken'] ?? '';
         if (!$this->session->validateToken(str_replace(' ', '+', $token))) {
             $this->sendJsonResponse(['success' => false, 'message' => 'Token invalide']);
         }
@@ -505,7 +507,7 @@ class NewsController extends BaseController
     {
         $ids = $_POST['ids'] ?? [];
         if (empty($ids) && isset($_POST['id_img'])) $ids = [$_POST['id_img']];
-        $idNews = (int)($_POST['id_news'] ?? 0);
+        $idNews = (int)($_POST['id_news'] ?? $_POST['id_pages'] ?? 0);
 
         if (!empty($ids)) {
             $db = new NewsDb();
@@ -624,7 +626,7 @@ class NewsController extends BaseController
 
         $requestedLangId = (int)($_GET['lang_id'] ?? $this->defaultLang['id_lang']);
 
-        $activeLangs = (new LangDb())->getFrontendLanguages();
+        $activeLangs = (new LangDb())->fetchLanguages();
         $iso = $activeLangs[$requestedLangId] ?? 'fr';
         $controllerSlug = StringTool::strtolower('news');
 
