@@ -28,14 +28,37 @@ class SettingDb extends BaseDb
     }
 
     /**
-     * Met à jour la valeur d'une configuration spécifique
+     * Met à jour la valeur d'une configuration spécifique (ou l'insère si absente)
      */
-    public function updateSetting(string $name, ?string $value): bool
-    {
-        $qb = new QueryBuilder();
-        $qb->update('mc_setting', ['value' => $value])
+    public function updateSetting(
+        string $name,
+        ?string $value,
+        string $type = 'string',
+        string $label = '',
+        string $category = 'advanced'
+    ): bool {
+        $qbCheck = new QueryBuilder();
+        $qbCheck->select(['id_setting'])
+            ->from('mc_setting')
             ->where('name = :name', ['name' => $name]);
 
-        return $this->executeUpdate($qb);
+        if ($this->executeRow($qbCheck)) {
+            $qb = new QueryBuilder();
+            $qb->update('mc_setting', ['value' => $value])
+                ->where('name = :name', ['name' => $name]);
+
+            return $this->executeUpdate($qb);
+        }
+
+        $qbInsert = new QueryBuilder();
+        $qbInsert->insert('mc_setting', [
+            'name'     => $name,
+            'value'    => $value,
+            'type'     => $type,
+            'label'    => $label,
+            'category' => $category
+        ]);
+
+        return $this->executeInsert($qbInsert);
     }
 }

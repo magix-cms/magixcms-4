@@ -73,16 +73,12 @@ class SettingController extends BaseController
         // Seules ces clés sont autorisées à être modifiées par ce formulaire.
         // La clé 'theme' en est volontairement exclue pour des raisons de sécurité.
         // =========================================================================
-        // =========================================================================
-        // LISTE BLANCHE DES PARAMÈTRES (Whitelist)
-        // Seules ces clés sont autorisées à être modifiées par ce formulaire.
-        // La clé 'theme' en est volontairement exclue pour des raisons de sécurité.
-        // =========================================================================
         $allowedKeys = [
             'product_per_page',
             'vat_rate',
             'price_display',
             'product_catalog',
+            'show_product_availability',
             'news_per_page',
             'calendar_enabled',
             'holder_bgcolor',
@@ -98,7 +94,12 @@ class SettingController extends BaseController
         ];
 
         $booleanKeys = [
-            'ssl', 'maintenance', 'geminiai', 'product_catalog', 'calendar_enabled'
+            'ssl',
+            'maintenance',
+            'geminiai',
+            'product_catalog',
+            'show_product_availability',
+            'calendar_enabled'
         ];
 
         $postedSettings = $_POST['settings'] ?? [];
@@ -109,7 +110,7 @@ class SettingController extends BaseController
             }
         }
 
-        foreach ($postedSettings as $name => $value) {
+        /*foreach ($postedSettings as $name => $value) {
 
             // 🛡️ SÉCURITÉ : On bloque toute clé qui ne fait pas partie de la liste blanche
             if (!in_array($name, $allowedKeys, true)) {
@@ -121,6 +122,30 @@ class SettingController extends BaseController
             if (!$db->updateSetting($name, $cleanValue)) {
                 $success = false;
             }
+        }*/
+        $settingMeta = [
+            'show_product_availability' => [
+                'type'     => 'int',
+                'label'    => 'Show product availability badge on product cards',
+                'category' => 'catalog'
+            ]
+        ];
+
+        foreach ($postedSettings as $name => $value) {
+            if (!in_array($name, $allowedKeys, true)) {
+                continue;
+            }
+
+            $cleanValue = FormTool::simpleClean((string)$value);
+            $meta = $settingMeta[$name] ?? null;
+
+            $updated = $meta
+                ? $db->updateSetting($name, $cleanValue, $meta['type'], $meta['label'], $meta['category'])
+                : $db->updateSetting($name, $cleanValue);
+
+            if (!$updated) {
+                $success = false;
+            }
         }
 
         if ($success && isset($postedSettings['robots']) && in_array('robots', $allowedKeys, true)) {
@@ -129,6 +154,10 @@ class SettingController extends BaseController
 
         if ($success) {
             CacheManager::clearFrontend('settings');
+            CacheManager::clearFrontend('catalog');
+            CacheManager::clearFrontend('category');
+            CacheManager::clearFrontend('product');
+            CacheManager::clearFrontend('news_list');
 
             $this->jsonResponse(true, 'La configuration a été mise à jour avec succès.', [
                 'type' => 'update'

@@ -767,6 +767,7 @@ INSERT INTO `mc_setting` (`name`, `value`, `type`, `label`, `category`) VALUES
 ('price_display', 'tinc', 'string', 'Price display with or without tax included', 'catalog'),
 ('product_per_page', '12', 'int', 'Number of product per page in the pages of the catalog', 'catalog'),
 ('product_catalog', '0', 'int', 'Product in catalog root', 'catalog'),
+('show_product_availability', '0', 'int', 'Show product availability badge on product cards', 'catalog'),
 ('news_per_page', '12', 'int', 'Number of news per page in the news pages', 'news'),
 ('calendar_enabled', '0', 'int', 'Enable news calendar view', 'news'),
 ('mail_sender', NULL, 'string', 'Mail sender', 'mail'),

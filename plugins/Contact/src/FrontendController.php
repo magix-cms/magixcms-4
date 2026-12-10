@@ -12,6 +12,7 @@ use Magepattern\Component\Tool\SmartyTool;
 use Magepattern\Component\Tool\StringTool;
 use Magepattern\Component\HTTP\Request;
 use Magepattern\Component\Security\CryptTool;
+use Magepattern\Component\Tool\SecurityTool;
 
 class FrontendController extends BaseController
 {
@@ -83,6 +84,10 @@ class FrontendController extends BaseController
             $seoTitle = $this->view->getConfigVars('interested_form');
             $seoDesc  = $this->view->getConfigVars('contact_form');
         } else {
+
+            if (!empty($pageData['content_page'])) {
+                $pageData['content_page'] = SecurityTool::purifyHtml((string)$pageData['content_page']);
+            }
             $seoTitle = !empty($pageData['seo_title_page']) ? $pageData['seo_title_page'] : ($pageData['name_page'] ?? 'Contact');
             $seoDesc  = $pageData['seo_desc_page'] ?? '';
         }
@@ -115,7 +120,8 @@ class FrontendController extends BaseController
         // 2. LE BOUCLIER ANTI-LIENS (Anti-spam manuel/semi-auto)
         // Les spams contiennent presque toujours des liens (http, https, www).
         // Si le message contient plus de 3 liens, on bloque.
-        $linkCount = substr_count(strtolower((string)$msg['content']), 'http') + substr_count(strtolower((string)$msg['content']), 'www.');
+        $rawContent = strtolower((string)($msg['content'] ?? ''));
+        $linkCount = substr_count($rawContent, 'http') + substr_count($rawContent, 'www.');
         if ($linkCount > 3) {
             $this->jsonResponse(false, 'Votre message ressemble à du spam (trop de liens).');
         }
@@ -196,7 +202,12 @@ class FrontendController extends BaseController
         ];
 
         $mailer = new MailTool($type, $options);
-        $msg['content'] = nl2br((string)$msg['content']);
+        $safeContent = htmlspecialchars(
+            strip_tags((string)$msg['content']),
+            ENT_QUOTES | ENT_SUBSTITUTE,
+            'UTF-8'
+        );
+        $msg['content'] = nl2br($safeContent, false);
 
         $userSubject = !empty($msg['subject']) ? $msg['subject'] : '...';
         $fullName = trim(($msg['firstname'] ?? '') . ' ' . ($msg['lastname'] ?? ''));
@@ -209,7 +220,7 @@ class FrontendController extends BaseController
             ? $this->siteSettings['mail_sender']['value']
             : (string)$msg['email'];
 
-        $fromHeader = '"' . str_replace('"', '', $fullName) . '" <' . $senderEmail . '>';
+        $fromHeader = '"' . str_replace(['"', "\r", "\n"], '', $fullName) . '" <' . $senderEmail . '>';
 
         // 7. ENVOI SOUS BOUCLIER ANTI-CRASH (Try/Catch)
         try {

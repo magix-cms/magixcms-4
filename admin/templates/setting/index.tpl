@@ -95,6 +95,15 @@
                                         </label>
                                     </div>
                                 </div>
+                                <div class="col-12 mt-3">
+                                    <div class="form-check form-switch fs-5">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="show_product_availability" name="settings[show_product_availability]" value="1" {if ($settings.show_product_availability.value|default:'0') eq '1'} checked{/if} />
+                                        <label class="form-check-label fs-6 text-dark" for="show_product_availability">
+                                            {#show_product_availability_setting#|default:'Afficher la disponibilité sur les vignettes produits'}
+                                            <i class="bi bi-question-circle text-info ms-1" data-bs-toggle="popover" data-bs-trigger="hover" data-bs-content="{#show_product_availability_warning#|default:'Affiche un badge de stock (En stock, Rupture de stock, Pré-commande) sur les cartes produits dans les listes et catégories.'}"></i>
+                                        </label>
+                                    </div>
+                                </div>
                             </div>
                         </fieldset>
 

@@ -64,7 +64,8 @@ class CategoryDb extends BaseDb
             ->from('mc_catalog_cat_img', 'i')
             ->leftJoin('mc_catalog_cat_img_content', 'ic', 'i.id_img = ic.id_img AND ic.id_lang = ' . (int)$idLang)
             ->where('i.id_cat = :id', ['id' => $idCat])
-            ->orderBy('i.order_img', 'ASC');
+            ->orderBy('i.order_img', 'ASC')
+            ->orderBy('i.id_img', 'ASC');
 
         $cacheKey = $cache->generateKey($qb->getSql(), $qb->getParams(), 'category');
         $cachedData = $cache->get($cacheKey);

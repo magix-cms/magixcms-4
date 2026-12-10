@@ -95,7 +95,13 @@
                 <div class="col-12 mb-4">
                     <h2 class="fw-bold text-dark mb-4">{#catalog_category_products#}</h2>
                 </div>
-                {include file="catalog/loop/product-grid.tpl" data=$category.products classType="normal" showAvailability=false}
+                <div class="col-12">
+                    {include file="catalog/loop/product-grid.tpl" data=$category.products classType="normal"}
+
+                    {if isset($pagination) && $pagination.total_pages > 1}
+                        {include file="components/pagination.tpl" pg=$pagination url=$page_url_base}
+                    {/if}
+                </div>
             </div>
         {elseif (!isset($category.subdata) || $category.subdata|count == 0)}
             <div class="alert alert-info text-center mt-5 p-4 shadow-sm border-0">

@@ -158,7 +158,17 @@ class NewsController extends BaseController
             $year  = Request::isGet('year') ? (int)$_GET['year'] : null;
             $month = Request::isGet('month') ? (int)$_GET['month'] : null;
 
-            $data = $this->db->getNewsList($idLang, ['page' => $page, 'limit' => 12, 'tag' => $idTag, 'year' => $year, 'month' => $month]);
+            $limit = (int)($this->siteSettings['news_per_page']['value'] ?? 12);
+            $limit = $limit > 0 ? $limit : 12;
+
+            $data = $this->db->getNewsList($idLang, [
+                'page'  => $page,
+                'limit' => $limit,
+                'tag'   => $idTag,
+                'year'  => $year,
+                'month' => $month
+            ]);
+
             $rawList = $data['items'] ?? [];
             $pagination = $data['pagination'] ?? [];
 

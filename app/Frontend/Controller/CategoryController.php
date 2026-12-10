@@ -91,10 +91,25 @@ class CategoryController extends BaseController
                 }
             }
 
-            // Liste des produits
+            // Liste des produits (paginée selon product_per_page)
             $category['products'] = [];
             $productDb = new ProductDb();
-            $rawProducts = $productDb->getProductList($idLang, ['id_cat' => $id]);
+
+            $page  = Request::isGet('p') ? max(1, (int)$_GET['p']) : 1;
+            $limit = (int)($this->siteSettings['product_per_page']['value'] ?? 12);
+
+            if ($limit > 0) {
+                $dbResult = $productDb->getPaginatedProductList($idLang, [
+                    'id_cat' => $id,
+                    'page'   => $page,
+                    'limit'  => $limit
+                ]);
+                $rawProducts    = $dbResult['items'] ?? [];
+                $paginationData = $dbResult['pagination'] ?? [];
+            } else {
+                $rawProducts    = $productDb->getProductList($idLang, ['id_cat' => $id]);
+                $paginationData = [];
+            }
 
             if (!empty($rawProducts)) {
                 foreach ($rawProducts as $productRow) {
@@ -103,6 +118,18 @@ class CategoryController extends BaseController
                         $category['products'][] = $formattedProduct;
                     }
                 }
+            }
+
+            // URL de base pour la pagination Smarty
+            $currentUrl = $_SERVER['REQUEST_URI'] ?? '/';
+            $currentUrl = preg_replace('/([?&])p=[0-9]+&?/', '$1', $currentUrl);
+            $currentUrl = rtrim($currentUrl, '?&');
+            $sep = str_contains($currentUrl, '?') ? '&' : '?';
+            $pageUrlBase = $currentUrl . $sep . 'p=';
+
+            if ($page > 1) {
+                $pageLabel = (string)($this->view->getConfigVars('seo_page_label') ?: 'Page');
+                $seoTitle .= ' - ' . $pageLabel . ' ' . $page;
             }
 
             $jsonLdList = SeoHelper::generateItemListJsonLd($category['products']);
@@ -137,11 +164,13 @@ class CategoryController extends BaseController
             $this->view->assign('canonical_url', $officialUrl);
 
             $this->view->assign([
-                'category'  => $category,
-                'json_ld'   => $jsonLdList,
-                'hreflang'  => $hreflangUrls,
-                'seo_title' => $seoTitle,
-                'seo_desc'  => $seoDesc
+                'category'      => $category,
+                'pagination'    => $paginationData,
+                'page_url_base' => $pageUrlBase,
+                'json_ld'       => $jsonLdList,
+                'hreflang'      => $hreflangUrls,
+                'seo_title'     => $seoTitle,
+                'seo_desc'      => $seoDesc
             ]);
         }
 

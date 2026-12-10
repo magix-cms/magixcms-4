@@ -18,7 +18,9 @@
     {* Choix par défaut parmi : fade-up, fade-down, fade-left, fade-right, zoom-in *}
     {$animType = $animType|default:'fade-up'}
     {* Affichage du badge de disponibilité (activable par paramètre d'inclusion) *}
-    {$showAvailability = $showAvailability|default:false}
+    {if !isset($showAvailability)}
+        {$showAvailability = ($mc_settings.show_product_availability.value|default:'0') == '1'}
+    {/if}
 {/strip}
 
 {if isset($data) && $data|count > 0}
