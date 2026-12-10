@@ -20,7 +20,7 @@ class NewsTagController extends BaseController
     public function run(): void
     {
         $action = $_GET['action'] ?? null;
-        if ($action && method_exists($this, $action)) {
+        if ($action && $action !== 'run' && method_exists($this, $action)) {
             $this->$action();
             return;
         }
@@ -51,19 +51,25 @@ class NewsTagController extends BaseController
         $search = $_GET['search'] ?? [];
 
         $result = $db->fetchAllTagsPaginated($page, $limit, $search);
+        $meta = [];
 
         if ($result !== false) {
             $this->getItems('tag_list', $result['data'], true, $result['meta']);
+            $meta = $result['meta'];
         }
+
+        $token = $this->session->getToken();
 
         $this->view->assign([
             'idcolumn'   => 'id_tag',
-            'hashtoken'  => $this->session->getToken(),
+            'hashtoken'  => $token,
+            'url_token'  => urlencode($token),
             'get_search' => $search,
             'sortable'   => false,
             'checkbox'   => true,
             'edit'       => true,
-            'dlt'        => true
+            'dlt'        => true,
+            'meta'       => $meta
         ]);
 
         $this->view->display('news_tag/index.tpl');
