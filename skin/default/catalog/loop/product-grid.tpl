@@ -24,10 +24,10 @@
 {/strip}
 
 {if isset($data) && $data|count > 0}
-    <ul class="product-list{$class} list-grid mb-0 {$extraClass}">
+    <div class="product-list{$class} list-grid mb-0 {$extraClass}">
         {foreach $data as $index => $item}
             {$delay = ($index % 5) + 1}
-            <li class="product-card{$class}{if $animate} animate-on-scroll {$animType} delay-{$delay}{/if}">
+            <div class="product-card{$class}{if $animate} animate-on-scroll {$animType} delay-{$delay}{/if}">
                 <div class="figure bg-body transition-hover">
                     <div class="time-figure rounded-top position-relative">
                         {if $item.has_promo}
@@ -90,7 +90,7 @@
                     </div>
 
                 </div>
-            </li>
+            </div>
         {/foreach}
-    </ul>
+    </div>
 {/if}

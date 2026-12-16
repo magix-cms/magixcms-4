@@ -24164,7 +24164,6 @@ h6, .h6 {
 
 .list-grid {
   list-style: none;
-  padding-left: 0;
 }
 
 .featured-list {
@@ -24753,6 +24752,11 @@ h6, .h6 {
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
+}
+@media (max-width: 575.98px) {
+  .news-card-large .figure .tag-list {
+    margin-bottom: var(--spacer, 1rem);
+  }
 }
 .news-card-large .figure:hover .date {
   background: var(--main-color, #0d6efd);

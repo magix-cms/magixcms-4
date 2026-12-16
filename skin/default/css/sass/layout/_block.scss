@@ -29,7 +29,7 @@
 
 .list-grid {
   list-style: none;
-  padding-left: 0;
+  //padding-left: 0;
   @extend .grid;
 }
 
@@ -437,6 +437,11 @@
       flex-wrap: wrap;
       gap: 0.5rem;
       align-items: center;
+    }
+    @include media-breakpoint-down(sm) {
+      .tag-list {
+        margin-bottom: var(--spacer, 1rem);
+      }
     }
 
     &:hover .date { background: var(--main-color, #0d6efd); }

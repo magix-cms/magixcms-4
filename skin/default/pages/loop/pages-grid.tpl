@@ -16,10 +16,11 @@
     {$animate = $animate|default:false}
     {* Choix par défaut parmi : fade-up, fade-down, fade-left, fade-right, zoom-in *}
     {$animType = $animType|default:'fade-up'}
+    {$imageOnly = $imageOnly|default:false}
 {/strip}
 
 {if isset($data) && $data|count > 0}
-    <ul class="pages-list{$class} list-grid mb-6 {$extraClass}">
+    <div class="pages-list{$class} list-grid mb-6 {$extraClass}">
         {foreach $data as $index => $item}
             {*
                Calcul du délai :
@@ -28,11 +29,12 @@
             *}
             {$delay = ($index % 5) + 1}
 
-            <li class="page-card{$class}{if $animate} animate-on-scroll {$animType} delay-{$delay}{/if}">
-                <div class="figure transition-hover">
-                    <a href="{$item.url}" class="time-figure rounded-top">
+            <div class="page-card{$class}{if $animate} animate-on-scroll {$animType} delay-{$delay}{/if}">
+                <div class="figure transition-hover">{* Supprimer tabindex="-1" aria-hidden="true" en mode image seul*}
+                    <a href="{$item.url}" class="time-figure rounded-top"{if !$imageOnly} tabindex="-1" aria-hidden="true"{/if}>
                         {include file="components/img.tpl" img=$item.img responsiveC=true lazy=$lazy}
                     </a>
+                    {if !$imageOnly}
                     <div class="desc">
                         <h3>
                             <a href="{$item.url}" class="text-decoration-none stretched-link">{$item.name}</a>
@@ -45,8 +47,9 @@
                             {/if}
                         </p>
                     </div>
+                    {/if}
                 </div>
-            </li>
+            </div>
         {/foreach}
-    </ul>
+    </div>
 {/if}

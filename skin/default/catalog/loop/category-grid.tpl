@@ -17,15 +17,16 @@
     {$animate = $animate|default:false}
     {* Choix par défaut parmi : fade-up, fade-down, fade-left, fade-right, zoom-in *}
     {$animType = $animType|default:'fade-up'}
+    {$imageOnly = $imageOnly|default:false}
 {/strip}
 
 {if isset($data) && $data|count > 0}
-    <ul class="category-list{$class} list-grid mb-0 {$extraClass}">
+    <div class="category-list{$class} list-grid mb-0 {$extraClass}">
         {foreach $data as $index => $item}
             {$delay = ($index % 5) + 1}
-            <li class="category-card{$class}{if $animate} animate-on-scroll {$animType} delay-{$delay}{/if}">
+            <div class="category-card{$class}{if $animate} animate-on-scroll {$animType} delay-{$delay}{/if}">
                 <div class="figure transition-hover">
-                    <a href="{$item.url}" class="time-figure rounded-top">
+                    <a href="{$item.url}" class="time-figure rounded-top"{if !$imageOnly} tabindex="-1" aria-hidden="true"{/if}>
                         {include file="components/img.tpl" img=$item.img responsiveC=true lazy=$lazy}
                     </a>
                     <div class="desc">
@@ -41,9 +42,9 @@
                         </p>
                     </div>
                 </div>
-            </li>
+            </div>
         {/foreach}
-    </ul>
+    </div>
 {else}
     <div class="alert alert-info border-0 shadow-sm d-flex align-items-center mt-4">
         <i class="bi bi-info-circle fs-4 me-3"></i>
