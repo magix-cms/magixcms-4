@@ -309,24 +309,59 @@ class MagixForms {
     // ==========================================
     // 5. UPLOAD AVEC BARRE DE PROGRESSION (XHR)
     // ==========================================
+    // ==========================================
+    // 5. UPLOAD AVEC BARRE DE PROGRESSION (XHR)
+    // ==========================================
     initUploadForms() {
         const uploadForms = document.querySelectorAll('.upload_form');
 
+        const notifyError = (msg) => {
+            if (typeof MagixToast !== 'undefined') {
+                MagixToast.error(msg);
+            } else {
+                alert(msg);
+            }
+        };
+
+        const hasOversizedFile = (input, limitMb) => {
+            if (!input || limitMb <= 0 || !input.files.length) return false;
+            const maxBytes = limitMb * 1024 * 1024;
+            return Array.from(input.files).some(file => file.size > maxBytes);
+        };
+
         uploadForms.forEach(form => {
-            // SÉCURITÉ ANTI-DOUBLON : Si le formulaire est déjà initialisé, on arrête tout.
+            // SÉCURITÉ ANTI-DOUBLON : si le formulaire est déjà initialisé, on arrête
             if (form.dataset.magixInitialized === "true") return;
             form.dataset.magixInitialized = "true";
 
             const submitBtn = form.querySelector('button[type="submit"]');
             const fileInput = form.querySelector('input[type="file"]');
 
-            // 1. Gestion État Bouton
+            // Libellés et limites personnalisables via data-attributes (rétrocompatible images)
+            const maxSizeMb = parseFloat(form.dataset.maxSize || '0');
+            const uploadLabel = form.dataset.uploadLabel || 'Envoi du fichier...';
+            const processingLabel = form.dataset.processingLabel || 'Traitement en cours...';
+
+            let hideProgressTimer = null;
+
+            // 1. Gestion État Bouton + Contrôle taille (compatible single et multiple)
             if (submitBtn && fileInput) {
-                submitBtn.disabled = true;
-                submitBtn.classList.add('disabled');
+                if (!fileInput.disabled) {
+                    submitBtn.disabled = true;
+                    submitBtn.classList.add('disabled');
+                }
 
                 fileInput.addEventListener('change', () => {
+                    if (fileInput.disabled) return;
+
                     if (fileInput.files.length > 0) {
+                        if (hasOversizedFile(fileInput, maxSizeMb)) {
+                            notifyError(`Un fichier est trop volumineux. La limite est de ${maxSizeMb} Mo.`);
+                            fileInput.value = '';
+                            submitBtn.disabled = true;
+                            submitBtn.classList.add('disabled');
+                            return;
+                        }
                         submitBtn.disabled = false;
                         submitBtn.classList.remove('disabled');
                     } else {
@@ -339,29 +374,46 @@ class MagixForms {
             // 2. Écouteur Submit
             form.addEventListener('submit', (e) => {
                 e.preventDefault();
-                e.stopImmediatePropagation(); // Empêche d'autres scripts de s'en mêler
+                e.stopImmediatePropagation();
 
-                // SÉCURITÉ ANTI-DOUBLE CLIC : Si déjà en cours d'envoi, on stop.
+                // SÉCURITÉ ANTI-DOUBLE CLIC
                 if (form.dataset.uploading === "true") return;
 
-                if (fileInput && fileInput.files.length === 0) {
-                    alert('Veuillez sélectionner un fichier.');
+                // Un champ file désactivé (ex: mode édition MagixFiles) dispense de l'upload binaire
+                const isFileActive = Boolean(fileInput && !fileInput.disabled);
+
+                if (isFileActive && fileInput.files.length === 0) {
+                    notifyError('Veuillez sélectionner un fichier.');
                     return;
                 }
 
-                // VERROUILLAGE
+                if (isFileActive && hasOversizedFile(fileInput, maxSizeMb)) {
+                    notifyError(`Un fichier dépasse la limite autorisée (${maxSizeMb} Mo).`);
+                    return;
+                }
+
+                // Annule un éventuel masquage de barre d'un envoi précédent
+                if (hideProgressTimer) {
+                    clearTimeout(hideProgressTimer);
+                    hideProgressTimer = null;
+                }
+
                 // VERROUILLAGE
                 form.dataset.uploading = "true";
-                if(submitBtn) submitBtn.disabled = true;
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.classList.add('disabled');
+                }
 
                 const formData = new FormData(form);
 
-                // 🛡️ FIX CSRF GLOBAL
+                // FIX CSRF GLOBAL
                 const csrfMeta = document.querySelector('meta[name="csrf-token"]');
                 if (csrfMeta && csrfMeta.getAttribute('content')) {
                     formData.set('hashtoken', csrfMeta.getAttribute('content'));
                 }
 
+                // Lu dynamiquement au moment du submit (permet de basculer upload <-> update)
                 const url = form.getAttribute('action');
 
                 // UI Elements
@@ -370,10 +422,18 @@ class MagixForms {
                 const progressStatus = form.querySelector('.progress-status');
                 const progressPercentage = form.querySelector('.progress-percentage');
 
-                if (progressContainer) progressContainer.classList.remove('d-none');
-                if (progressBar) {
-                    progressBar.style.width = '0%';
-                    progressBar.className = 'progress-bar bg-primary progress-bar-animated';
+                if (isFileActive) {
+                    if (progressContainer) progressContainer.classList.remove('d-none');
+                    if (progressStatus) {
+                        progressStatus.classList.remove('text-danger', 'text-success');
+                        progressStatus.classList.add('text-primary');
+                        progressStatus.innerHTML = `<i class="bi bi-cloud-arrow-up me-1"></i> ${uploadLabel}`;
+                    }
+                    if (progressBar) {
+                        progressBar.style.width = '0%';
+                        progressBar.className = 'progress-bar progress-bar-striped progress-bar-animated bg-primary';
+                    }
+                    if (progressPercentage) progressPercentage.textContent = '0%';
                 }
 
                 const xhr = new XMLHttpRequest();
@@ -381,83 +441,138 @@ class MagixForms {
                 xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
 
                 xhr.upload.addEventListener('progress', (event) => {
-                    if (event.lengthComputable && progressBar) {
+                    if (isFileActive && event.lengthComputable && progressBar) {
                         const percent = Math.round((event.loaded / event.total) * 100);
                         progressBar.style.width = percent + '%';
                         if (progressPercentage) progressPercentage.textContent = percent + '%';
-                        if (progressStatus) progressStatus.innerHTML = '<i class="bi bi-cloud-arrow-up"></i> Traitement image...';
+
+                        if (progressStatus) {
+                            if (percent < 100) {
+                                progressStatus.innerHTML = `<i class="bi bi-cloud-arrow-up me-1"></i> ${uploadLabel}`;
+                            } else {
+                                progressStatus.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> ${processingLabel}`;
+                            }
+                        }
                     }
                 });
 
+                const unlockOnError = () => {
+                    form.dataset.uploading = "false";
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        submitBtn.classList.remove('disabled');
+                    }
+                };
+
                 xhr.onload = async () => {
-                    // DÉVERROUILLAGE
                     form.dataset.uploading = "false";
 
                     if (xhr.status >= 200 && xhr.status < 300) {
                         try {
-                            // Nettoyage de la réponse si des warnings PHP trainent
+                            // Nettoyage de la réponse si des warnings PHP précèdent le JSON
                             let responseText = xhr.responseText;
                             const jsonStart = responseText.indexOf('{');
                             if (jsonStart > -1) responseText = responseText.substring(jsonStart);
 
                             const data = JSON.parse(responseText);
+                            const isSuccess = (
+                                data.success === true ||
+                                data.success === 1 ||
+                                data.status === true ||
+                                data.status === 'success'
+                            );
 
-                            if (data.success || data.status === 'success') {
-                                // SUCCÈS
-                                if (progressBar) {
-                                    progressBar.style.width = '100%';
-                                    progressBar.classList.replace('bg-primary', 'bg-success');
-                                    progressBar.classList.remove('progress-bar-animated');
-                                }
-                                if (progressStatus) progressStatus.innerHTML = '<i class="bi bi-check-circle"></i> Terminé !';
-                                if (typeof MagixToast !== 'undefined') MagixToast.success('Upload réussi.');
-
-                                // Rafraîchissement
-                                // Remplacez :
-// this.refreshImagesBlock(form.dataset.editId, form.dataset.targetBlock || 'block-img');
-
-// Par :
-                                const targetCtrl = form.dataset.controller || this.controller;
-                                this.refreshImagesBlock(form.dataset.editId, form.dataset.targetBlock || 'block-img', targetCtrl);
-
-                                // Reset Form
-                                form.reset();
-                                if (submitBtn) { // On re-désactive car input vide
-                                    submitBtn.disabled = true;
-                                    submitBtn.classList.add('disabled');
+                            if (isSuccess) {
+                                if (isFileActive) {
+                                    if (progressBar) {
+                                        progressBar.style.width = '100%';
+                                        progressBar.className = 'progress-bar bg-success';
+                                    }
+                                    if (progressStatus) {
+                                        progressStatus.classList.remove('text-primary', 'text-danger');
+                                        progressStatus.classList.add('text-success');
+                                        progressStatus.innerHTML = '<i class="bi bi-check-circle me-1"></i> Terminé !';
+                                    }
                                 }
 
-                                // Cacher barre
-                                setTimeout(() => {
-                                    if(progressContainer) progressContainer.classList.add('d-none');
-                                    if(progressBar) progressBar.style.width = '0%';
-                                }, 1500);
+                                if (typeof MagixToast !== 'undefined') {
+                                    MagixToast.success(data.notify || data.message || 'Upload réussi.');
+                                }
+
+                                // 1. Comportement natif pour les galeries d'images
+                                if (form.dataset.editId) {
+                                    const targetCtrl = form.dataset.controller || this.controller;
+                                    this.refreshImagesBlock(
+                                        form.dataset.editId,
+                                        form.dataset.targetBlock || 'block-img',
+                                        targetCtrl
+                                    );
+                                }
+
+                                // 2. Événement générique pour les plugins (MagixFiles, MagixDailymotion, MagixBunnyStream...)
+                                form.dispatchEvent(new CustomEvent('magix:uploadSuccess', {
+                                    detail: data,
+                                    bubbles: true
+                                }));
+
+                                // Reset uniquement en mode upload pour éviter un flash visuel en mode édition
+                                if (isFileActive) {
+                                    form.reset();
+                                    if (submitBtn) {
+                                        submitBtn.disabled = true;
+                                        submitBtn.classList.add('disabled');
+                                    }
+
+                                    hideProgressTimer = setTimeout(() => {
+                                        if (progressContainer) progressContainer.classList.add('d-none');
+                                        if (progressBar) progressBar.style.width = '0%';
+                                        hideProgressTimer = null;
+                                    }, 1500);
+                                } else if (submitBtn) {
+                                    submitBtn.disabled = false;
+                                    submitBtn.classList.remove('disabled');
+                                }
                             } else {
-                                // ERREUR MÉTIER
-                                if(submitBtn) submitBtn.disabled = false;
-                                this._handleUploadError(data, progressBar, progressStatus);
+                                unlockOnError();
+                                this._handleUploadError(
+                                    data,
+                                    isFileActive ? progressBar : null,
+                                    isFileActive ? progressStatus : null
+                                );
                             }
-                        } catch (e) {
-                            console.error("JSON Error:", e, xhr.responseText);
-                            if(submitBtn) submitBtn.disabled = false;
-                            this._handleUploadError({ message: 'Erreur réponse serveur.' }, progressBar, progressStatus);
+                        } catch (err) {
+                            console.error("JSON Error:", err, xhr.responseText);
+                            unlockOnError();
+                            this._handleUploadError(
+                                { message: 'Erreur réponse serveur.' },
+                                isFileActive ? progressBar : null,
+                                isFileActive ? progressStatus : null
+                            );
                         }
                     } else {
-                        if(submitBtn) submitBtn.disabled = false;
-                        this._handleUploadError({ message: 'Erreur HTTP ' + xhr.status }, progressBar, progressStatus);
+                        unlockOnError();
+                        this._handleUploadError(
+                            { message: 'Erreur HTTP ' + xhr.status },
+                            isFileActive ? progressBar : null,
+                            isFileActive ? progressStatus : null
+                        );
                     }
                 };
 
                 xhr.onerror = () => {
-                    form.dataset.uploading = "false";
-                    if(submitBtn) submitBtn.disabled = false;
-                    this._handleUploadError({ message: 'Erreur réseau.' }, progressBar, progressStatus);
+                    unlockOnError();
+                    this._handleUploadError(
+                        { message: 'Erreur réseau.' },
+                        isFileActive ? progressBar : null,
+                        isFileActive ? progressStatus : null
+                    );
                 };
 
                 xhr.send(formData);
             });
         });
     }
+
 
     // Modifiez la signature et le getElementById :
     // Modifiez la signature et l'URL :
@@ -485,15 +600,22 @@ class MagixForms {
     }
 
     _handleUploadError(data, progressBar, progressStatus) {
+        const errorMsg = (data && (data.message || data.notify)) || 'Erreur inconnue';
+
         if (progressBar) {
-            progressBar.classList.replace('bg-primary', 'bg-danger');
-            progressBar.classList.remove('progress-bar-animated');
+            progressBar.className = 'progress-bar bg-danger';
         }
         if (progressStatus) {
-            progressStatus.innerHTML = `<i class="bi bi-exclamation-triangle"></i> ${data.message || 'Erreur inconnue'}`;
+            progressStatus.classList.remove('text-primary', 'text-success');
             progressStatus.classList.add('text-danger');
+            progressStatus.innerHTML = '<i class="bi bi-exclamation-triangle me-1"></i> ';
+            progressStatus.appendChild(document.createTextNode(errorMsg));
         }
-        if (typeof MagixToast !== 'undefined') MagixToast.error(data.message || 'Erreur lors de l\'envoi.');
+        if (typeof MagixToast !== 'undefined') {
+            MagixToast.error(errorMsg);
+        } else {
+            alert(errorMsg);
+        }
     }
 
     // ==========================================
