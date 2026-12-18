@@ -17,6 +17,7 @@ use Magepattern\Component\Tool\StringTool;
 use Magepattern\Component\File\FileTool;
 use App\Backend\Db\RevisionsDb;
 use App\Component\Cache\CacheManager;
+use App\Backend\Model\AdminListExtender;
 
 class ProductController extends BaseController
 {
@@ -60,6 +61,8 @@ class ProductController extends BaseController
             'date_register'         => ['title' => 'Date', 'type' => 'date', 'class' => 'text-center text-nowrap text-muted small']
         ];
 
+        AdminListExtender::extendScheme('product', 'id_product', $rawScheme, $targetColumns, $associations);
+
         $this->getScheme($rawScheme, $targetColumns, $associations);
 
         $page   = Request::isGet('page') ? (int)$_GET['page'] : 1;
@@ -88,7 +91,9 @@ class ProductController extends BaseController
             }
             unset($row);
 
+            $result['data'] = AdminListExtender::formatRows('product', $result['data']);
             $this->getItems('products', $result['data'], true, $result['meta']);
+
             $meta = $result['meta'];
         }
 

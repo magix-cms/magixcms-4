@@ -6,6 +6,8 @@ namespace App\Backend\Db;
 
 use Magepattern\Component\Database\QueryBuilder;
 use Magepattern\Component\Tool\DateTool;
+use App\Backend\Model\AdminListExtender;
+
 
 class ProductDb extends BaseDb
 {
@@ -81,6 +83,7 @@ class ProductDb extends BaseDb
         } else {
             $qb->orderBy('p.id_product', 'DESC');
         }
+        AdminListExtender::extendQuery('product', $qb, $search);
 
         return $this->executePaginatedQuery($qb, $page, $limit);
     }

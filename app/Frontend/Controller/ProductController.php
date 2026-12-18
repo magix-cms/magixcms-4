@@ -31,8 +31,8 @@ class ProductController extends BaseController
         }
 
         // CORRECTION ICI : On récupère l'ID et l'URL de la catégorie parente (soit de la BDD, soit du routeur)
-        $idCategory = $rawProduct['id_cat'] ?? $rawProduct['id_parent'] ?? ($_GET['id_parent'] ?? '');
-        $urlCategory = $rawProduct['url_cat'] ?? $rawProduct['url_parent'] ?? ($_GET['url_parent'] ?? '');
+        $idCategory  = $rawProduct['default_id_cat'] ?? $rawProduct['id_cat'] ?? $rawProduct['id_parent'] ?? ($_GET['id_parent'] ?? '');
+        $urlCategory = $rawProduct['default_url_cat'] ?? $rawProduct['url_cat'] ?? $rawProduct['url_parent'] ?? ($_GET['url_parent'] ?? '');
 
         $urlTool = new \App\Component\Routing\UrlTool();
         $officialUrl = $urlTool->buildUrl([
@@ -113,8 +113,8 @@ class ProductController extends BaseController
 
                     if ($translatedProduct && !empty($translatedProduct['url_p'])) {
 
-                        $tIdCategory = $translatedProduct['id_cat'] ?? $translatedProduct['id_parent'] ?? $idCategory;
-                        $tUrlCategory = $translatedProduct['url_cat'] ?? $translatedProduct['url_parent'] ?? $urlCategory;
+                        $tIdCategory  = $translatedProduct['default_id_cat'] ?? $translatedProduct['id_cat'] ?? $translatedProduct['id_parent'] ?? $idCategory;
+                        $tUrlCategory = $translatedProduct['default_url_cat'] ?? $translatedProduct['url_cat'] ?? $translatedProduct['url_parent'] ?? $urlCategory;
 
                         $hreflangUrls[$lId] = $urlTool->buildUrl([
                             'type'         => 'product',

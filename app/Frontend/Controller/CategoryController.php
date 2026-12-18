@@ -107,7 +107,10 @@ class CategoryController extends BaseController
                 $rawProducts    = $dbResult['items'] ?? [];
                 $paginationData = $dbResult['pagination'] ?? [];
             } else {
-                $rawProducts    = $productDb->getProductList($idLang, ['id_cat' => $id]);
+                $rawProducts = $productDb->getProductList($idLang, [
+                    'id_cat'              => $id,
+                    'allow_front_filters' => true
+                ]);
                 $paginationData = [];
             }
 

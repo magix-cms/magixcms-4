@@ -78,11 +78,11 @@ abstract class BaseController
         $isDevMode = false;
 
         // A. Vérification du mode dev en BDD
-        if (isset($this->siteSettings['mode']['value']) && (int)$this->siteSettings['mode']['value'] == "dev") {
+        if (($this->siteSettings['mode']['value'] ?? '') === 'dev') {
             $isDevMode = true;
         }
         // B. Fallback : si on est en local, on autorise d'office
-        elseif (in_array($_SERVER['HTTP_HOST'] ?? '', ['localhost', '127.0.0.1', '::1'])) {
+        elseif (in_array($_SERVER['HTTP_HOST'] ?? '', ['localhost', '127.0.0.1', '::1'], true)) {
             $isDevMode = true;
         }
 
@@ -368,6 +368,12 @@ abstract class BaseController
      */
     private function initPlugins(): void
     {
+        static $pluginsInitialized = false;
+        if ($pluginsInitialized) {
+            return;
+        }
+        $pluginsInitialized = true;
+
         try {
             $pluginDb = new PluginDb();
             $installedPlugins = $pluginDb->fetchInstalledPlugins();

@@ -39,10 +39,14 @@ class ProductDb extends BaseDb
             ->where('p.id_product = :id', ['id' => $idProduct])
             ->where('pc.published_p = 1');
 
-        $overrides = HookManager::triggerFilter('extendProductData', []);
-        if (!empty($overrides)) {
+        $overrides = HookManager::triggerFilter('extendProductData', [], [
+            'id_product' => $idProduct,
+            'id_lang'    => $idLang
+        ]);
+
+        if (!empty($overrides) && is_array($overrides)) {
             foreach ($overrides as $pluginOverride) {
-                if (isset($pluginOverride['extendQueryParams'])) {
+                if (is_array($pluginOverride) && isset($pluginOverride['extendQueryParams']) && is_array($pluginOverride['extendQueryParams'])) {
                     QueryHelper::applyExtendParams($qb, $pluginOverride['extendQueryParams']);
                 }
             }
@@ -96,11 +100,22 @@ class ProductDb extends BaseDb
             $qb->where('cat_rel.id_cat = :id_cat', ['id_cat' => $filters['id_cat']]);
         }
 
-        $overrides = HookManager::triggerFilter('extendProductList', []);
-        if (!empty($overrides)) {
+        $overrides = HookManager::triggerFilter('extendProductList', [], [
+            'context'             => 'list',
+            'id_lang'             => $idLang,
+            'filters'             => $filters,
+            'allow_front_filters' => (bool)($filters['allow_front_filters'] ?? false)
+        ]);
+        if (!empty($overrides) && is_array($overrides)) {
             foreach ($overrides as $pluginOverride) {
-                if (isset($pluginOverride['extendQueryParams'])) {
+                if (!is_array($pluginOverride)) {
+                    continue;
+                }
+                if (isset($pluginOverride['extendQueryParams']) && is_array($pluginOverride['extendQueryParams'])) {
                     QueryHelper::applyExtendParams($qb, $pluginOverride['extendQueryParams']);
+                }
+                if (isset($pluginOverride['apply']) && is_callable($pluginOverride['apply'])) {
+                    $pluginOverride['apply']($qb, $filters);
                 }
             }
         }
@@ -171,11 +186,22 @@ class ProductDb extends BaseDb
             $qb->where('cat_rel.id_cat = :id_cat', ['id_cat' => $filters['id_cat']]);
         }
 
-        $overrides = HookManager::triggerFilter('extendProductList', []);
-        if (!empty($overrides)) {
+        $overrides = HookManager::triggerFilter('extendProductList', [], [
+            'context'             => 'paginated',
+            'id_lang'             => $idLang,
+            'filters'             => $filters,
+            'allow_front_filters' => (bool)($filters['allow_front_filters'] ?? true)
+        ]);
+        if (!empty($overrides) && is_array($overrides)) {
             foreach ($overrides as $pluginOverride) {
-                if (isset($pluginOverride['extendQueryParams'])) {
+                if (!is_array($pluginOverride)) {
+                    continue;
+                }
+                if (isset($pluginOverride['extendQueryParams']) && is_array($pluginOverride['extendQueryParams'])) {
                     QueryHelper::applyExtendParams($qb, $pluginOverride['extendQueryParams']);
+                }
+                if (isset($pluginOverride['apply']) && is_callable($pluginOverride['apply'])) {
+                    $pluginOverride['apply']($qb, $filters);
                 }
             }
         }
@@ -252,10 +278,14 @@ class ProductDb extends BaseDb
             ->where("p.id_product IN ({$idsString})")
             ->where('pc.published_p = 1');
 
-        $overrides = HookManager::triggerFilter('extendProductList', []);
-        if (!empty($overrides)) {
+        $overrides = HookManager::triggerFilter('extendProductList', [], [
+            'context'             => 'ids',
+            'id_lang'             => $idLang,
+            'allow_front_filters' => false
+        ]);
+        if (!empty($overrides) && is_array($overrides)) {
             foreach ($overrides as $pluginOverride) {
-                if (isset($pluginOverride['extendQueryParams'])) {
+                if (is_array($pluginOverride) && isset($pluginOverride['extendQueryParams']) && is_array($pluginOverride['extendQueryParams'])) {
                     QueryHelper::applyExtendParams($qb, $pluginOverride['extendQueryParams']);
                 }
             }
@@ -340,10 +370,14 @@ class ProductDb extends BaseDb
             ->where('rel.id_product = :id_product', ['id_product' => $idProduct])
             ->where('pc.published_p = 1');
 
-        $overrides = HookManager::triggerFilter('extendProductList', []);
-        if (!empty($overrides)) {
+        $overrides = HookManager::triggerFilter('extendProductList', [], [
+            'context'             => 'related',
+            'id_lang'             => $idLang,
+            'allow_front_filters' => false
+        ]);
+        if (!empty($overrides) && is_array($overrides)) {
             foreach ($overrides as $pluginOverride) {
-                if (isset($pluginOverride['extendQueryParams'])) {
+                if (is_array($pluginOverride) && isset($pluginOverride['extendQueryParams']) && is_array($pluginOverride['extendQueryParams'])) {
                     QueryHelper::applyExtendParams($qb, $pluginOverride['extendQueryParams']);
                 }
             }

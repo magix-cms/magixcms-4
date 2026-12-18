@@ -7,6 +7,8 @@ namespace App\Frontend\Model;
 use App\Component\File\ImageTool;
 use App\Component\Routing\UrlTool;
 use Magepattern\Component\Tool\SecurityTool;
+use App\Component\Hook\HookManager;
+
 
 class ProductPresenter
 {
@@ -99,8 +101,6 @@ class ProductPresenter
         $data['seo_title'] = !empty($seoTitle) ? $seoTitle : $data['name'] . ' - ' . $data['cat_name'];
 
         // On passe $data (qui contient price_final) au JSON-LD
-        $data['json_ld'] = self::generateJsonLd($data, $data['img'], $siteUrl, $companyInfo);
-
         $knownKeys = array_flip([
             'id_product', 'name_p', 'longname_p', 'reference_p', 'price_p', 'price_promo_p',
             'ean_p', 'availability_p', 'resume_p', 'content_p', 'link_label_p', 'link_title_p',
@@ -115,7 +115,11 @@ class ProductPresenter
             $data = array_merge($data, $extraData);
         }
 
+        // On passe $data complet (incluant les champs plugins) au JSON-LD
+        $data['json_ld'] = self::generateJsonLd($data, $data['img'], $siteUrl, $companyInfo);
+
         return $data;
+
     }
 
     private static function processImage(array $row, string $siteUrl, string $skinFolder): array
@@ -190,6 +194,14 @@ class ProductPresenter
 
         if (!empty($companyInfo['name'])) {
             $schema['brand'] = ['@type' => 'Brand', 'name' => $companyInfo['name']];
+        }
+
+        $filteredSchema = HookManager::triggerFilter('extendProductSchema', $schema, [
+            'product' => $data,
+            'company' => $companyInfo
+        ]);
+        if (is_array($filteredSchema)) {
+            $schema = $filteredSchema;
         }
 
         return '<script type="application/ld+json">' . "\n" . json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . "\n" . '</script>';

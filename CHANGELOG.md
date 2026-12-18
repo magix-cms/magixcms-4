@@ -1,3 +1,15 @@
+## [4.0.4] - 2026-12-18
+
+### Ajouté
+- **Surcharge des listings d'administration (`App\Backend\Model\AdminListExtender`, `ProductController`, `ProductDb`)** : Création d'un modèle générique permettant aux plugins d'étendre les listings principaux via le filtre `extendAdmin{Entité}List` (ajout, modification, masquage et réordonnancement global ou relatif non destructif des colonnes secondaires par priorité avec verrouillage de la colonne ID, injection SQL compatible `QueryHelper`, filtres de recherche, tri SQL préservé par défaut sauf `override_order` explicite et formatage de lignes), déployé sur le listing des produits.
+- **Hooks génériques Catalogue & Produits Frontend (`ProductDb`, `ProductPresenter`, `skin/default`)** : Ajout du filtre `extendProductSchema` après fusion des champs étendus dans `ProductPresenter` pour enrichir dynamiquement le JSON-LD `Product` (ex. `brand` avec repli sur le nom de la société), prise en charge du contexte de listing (`list`, `paginated`, `ids`, `related`) avec `allow_front_filters` et callbacks PDO préparés `apply` sur `extendProductList` (sans affecter les produits associés ni les sélections par IDs), et ajout des hooks Smarty `displayProductCardMeta` (`product-grid.tpl`), `displayCatalogFilters` (`catalog/index.tpl`, `catalog/category.tpl`) et `displayProductMeta` (`catalog/product.tpl`).
+
+### Corrigé
+- **Filtrage catalogue sans pagination (`App\Frontend\Controller\CategoryController`)** : Activation explicite de `allow_front_filters` lorsque `product_per_page` vaut `0` afin d'appliquer les filtres plugins même quand la pagination est désactivée.
+- **Sécurisation des retours de hooks (`App\Frontend\Db\ProductDb`, `ProductPresenter`)** : Ajout de contrôles `is_array()` sur les filtres `extendProductData`, `extendProductList` et `extendProductSchema` pour éviter tout plantage en cas d'absence de plugin ou de retour incomplet.
+- **URLs canoniques et `hreflang` des fiches produits (`App\Frontend\Controller\ProductController`)** : Priorisation des alias `default_id_cat` et `default_url_cat` retournés par `ProductDb::getProductPage()` lors du calcul de l'URL officielle et des liens multilingues `hreflang`.
+- **Initialisation des plugins et mode dev (`App\Backend\Controller\BaseController`)** : Ajout d'une garde anti-double exécution dans `initPlugins()` et correction de la comparaison du mode `dev` en PHP 8+.
+
 ## [4.0.4] - 2026-12-10
 
 ### Ajouté
