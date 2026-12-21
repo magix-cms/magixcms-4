@@ -44,27 +44,36 @@ class MenuDb extends BaseDb
      */
     public function getTargetName(string $type, int $idTarget, int $idLang): string
     {
+        switch ($type) {
+            case 'home':
+                return 'Accueil';
+            case 'catalog':
+                return 'Catalogue';
+            case 'news':
+                return 'Actualités';
+            case 'calendar':
+                return 'Agenda';
+        }
+
         $qb = new QueryBuilder();
 
-        // Concaténation directe des entiers pour éviter les erreurs de format de tableau (Binding)
         switch ($type) {
             case 'pages':
                 $qb->select('name_pages as name')->from('mc_cms_page_content')
-                    ->where('id_pages = ' . $idTarget . ' AND id_lang = ' . $idLang);
+                    ->where('id_pages = :id AND id_lang = :lang', ['id' => $idTarget, 'lang' => $idLang]);
                 break;
             case 'about_page':
                 $qb->select('name_about as name')->from('mc_about_content')
-                    ->where('id_about = ' . $idTarget . ' AND id_lang = ' . $idLang);
+                    ->where('id_about = :id AND id_lang = :lang', ['id' => $idTarget, 'lang' => $idLang]);
                 break;
             case 'category':
                 $qb->select('name_cat as name')->from('mc_catalog_cat_content')
-                    ->where('id_cat = ' . $idTarget . ' AND id_lang = ' . $idLang);
+                    ->where('id_cat = :id AND id_lang = :lang', ['id' => $idTarget, 'lang' => $idLang]);
                 break;
             default:
                 return 'Lien ' . ucfirst($type);
         }
 
-        // executeAll()[0] est souvent plus résistant que executeRow() sur certaines vieilles requêtes
         $res = $this->executeAll($qb);
         return !empty($res[0]['name']) ? $res[0]['name'] : 'Lien ' . ucfirst($type);
     }

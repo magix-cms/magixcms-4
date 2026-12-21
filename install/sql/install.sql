@@ -593,7 +593,7 @@ CREATE TABLE IF NOT EXISTS `mc_logo_content` (
 CREATE TABLE IF NOT EXISTS `mc_menu` (
     `id_link` int UNSIGNED NOT NULL AUTO_INCREMENT,
     `id_parent` int UNSIGNED DEFAULT NULL,
-    `type_link` enum('home','pages','about','about_page','catalog','category','news','plugin','external') NOT NULL,
+    `type_link` enum('home','pages','about','about_page','catalog','category','news','calendar','plugin','external') NOT NULL,
     `id_page` int UNSIGNED DEFAULT NULL,
     `mode_link` enum('simple','dropdown','mega') NOT NULL DEFAULT 'simple',
     `order_link` int UNSIGNED NOT NULL DEFAULT '0',

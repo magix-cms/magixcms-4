@@ -75,6 +75,7 @@ class UrlTool
 
         return match ($type) {
             'catalog'        => "{$basePath}/catalog/",
+            'calendar'       => "{$basePath}/calendar/",
             'pages', 'about' => "{$basePath}/{$type}/{$id}-{$slug}/",
             'category'       => "{$basePath}/catalog/{$id}-{$slug}/",
             'product'        => isset($data['id_category'], $data['url_category'])

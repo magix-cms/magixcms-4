@@ -62,14 +62,30 @@ class MenuDb extends BaseDb
             ->orderBy('m.id_link', 'ASC');
 
         $elements = $this->executeAll($qb) ?: [];
-        $filteredElements = []; //  Nouveau tableau pour stocker les liens valides
+        $filteredElements = [];
+        $isCalendarEnabled = null;
 
         // 3. Traitement dynamique des URLs ET Filtrage
         foreach ($elements as $el) {
             $type = $el['type_link'] ?? '';
             $idPage = (int)($el['id_page'] ?? 0);
 
-            //  LE FILTRE EST ICI : Si la cible est une page mais qu'elle n'a pas d'URL (non traduite), on ignore ce lien !
+            // Masque le lien Agenda si l'option a été désactivée dans les paramètres
+            if ($type === 'calendar') {
+                if ($isCalendarEnabled === null) {
+                    $qbCal = new QueryBuilder();
+                    $qbCal->select('value')
+                        ->from('mc_setting')
+                        ->where('name = :name', ['name' => 'calendar_enabled']);
+                    $calSetting = $this->executeRow($qbCal);
+                    $isCalendarEnabled = (($calSetting['value'] ?? '0') === '1');
+                }
+                if (!$isCalendarEnabled) {
+                    continue;
+                }
+            }
+
+            // Si la cible est une page mais qu'elle n'a pas d'URL (non traduite ou non publiée), on ignore ce lien
             if ($type === 'pages' && empty($el['cms_url'])) continue;
             if ($type === 'about_page' && empty($el['about_url'])) continue;
             if ($type === 'category' && empty($el['category_url'])) continue;
@@ -113,6 +129,10 @@ class MenuDb extends BaseDb
                 $dataUrl['type'] = 'news';
                 $el['url_link']  = $urlTool->buildUrl($dataUrl);
 
+            } elseif ($type === 'calendar') {
+                $dataUrl['type'] = 'calendar';
+                $el['url_link']  = $urlTool->buildUrl($dataUrl);
+
             } elseif ($type === 'home') {
                 $dataUrl['type'] = 'home';
                 $el['url_link']  = '/';
@@ -121,7 +141,6 @@ class MenuDb extends BaseDb
                 $el['url_link'] = '#';
             }
 
-            // On ajoute l'élément validé et formaté au nouveau tableau
             $filteredElements[] = $el;
         }
 

@@ -56,6 +56,9 @@
                                 <option value="catalog">Catalogue (Root)</option>
                                 <option value="category" data-target="#box_cat">Catégorie (Catalogue)</option>
                                 <option value="news">Actualités (Root)</option>
+                                {if ($mc_settings.calendar_enabled.value|default:'0') == '1'}
+                                    <option value="calendar">Agenda (Root)</option>
+                                {/if}
                                 <option value="plugin" data-target="#box_plugin">Plugin</option>
                                 <option value="external" data-target="#box_external">Lien Externe</option>
                             </select>

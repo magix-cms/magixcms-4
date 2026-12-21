@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace Plugins\MagixLastNews\src;
@@ -17,7 +18,7 @@ class FrontendController
      */
     public static function renderWidget(array $params = []): string
     {
-        $hookName = $params['name'] ?? '';
+        $hookName = (string)($params['name'] ?? '');
 
         // Aiguillage pour le footer
         if (str_starts_with($hookName, 'displayFooterCol')) {
@@ -25,11 +26,10 @@ class FrontendController
         }
 
         // =========================================================
-        //  1. DÉTECTION DYNAMIQUE BASÉE SUR L'ORDRE DU LAYOUT
+        // 1. DÉTECTION FIABLE DU TYPE D'INSTANCE (news vs calendar)
         // =========================================================
         static $callCount = [];
 
-        // On initialise le compteur pour ce Hook spécifique
         if (!isset($callCount[$hookName])) {
             $callCount[$hookName] = 0;
         }
@@ -37,44 +37,48 @@ class FrontendController
         $currentIndex = $callCount[$hookName];
         $callCount[$hookName]++;
 
-        // Appel de la méthode globale pour connaître l'ordre d'affichage
-        $pluginDb = new PluginDb();
-        $widgetOrder = $pluginDb->getWidgetOrder($hookName, 'MagixLastNews');
+        // Priorité à instance_slug fourni directement par HookManager::execFront()
+        $itemSlug = strtolower(trim((string)($params['instance_slug'] ?? '')));
 
-        $itemSlug = '';
-        if (isset($widgetOrder[$currentIndex])) {
-            $itemSlug = strtolower((string)($widgetOrder[$currentIndex]['item_slug'] ?? ''));
+        if ($itemSlug === '' || $itemSlug === 'default') {
+            $pluginDb = new PluginDb();
+            $widgetOrder = $pluginDb->getWidgetOrder($hookName, 'MagixLastNews');
+            if (isset($widgetOrder[$currentIndex])) {
+                $itemSlug = strtolower(trim((string)($widgetOrder[$currentIndex]['item_slug'] ?? '')));
+            }
         }
 
         $isEventMode = ($itemSlug === 'calendar');
 
         // =========================================================
-        //  2. RÉCUPÉRATION DES DONNÉES SQL
+        // 2. RÉCUPÉRATION DES DONNÉES SQL
         // =========================================================
         $currentLang = $params['current_lang'] ?? ['id_lang' => 1, 'iso_lang' => 'fr'];
-        $idLang = (int)$currentLang['id_lang'];
-        $siteUrl = rtrim($params['site_url'] ?? 'http://localhost', '/');
+        $idLang      = (int)($currentLang['id_lang'] ?? 1);
+        $siteUrl     = rtrim((string)($params['site_url'] ?? 'http://localhost'), '/');
+        $skinFolder  = (string)($params['mc_settings']['theme']['value'] ?? 'default');
 
         $newsDb = new NewsDb();
 
-        $queryFilters = ['limit' => 3];
-        $queryFilters['is_event'] = $isEventMode;
+        $queryFilters = [
+            'limit'    => 3,
+            'is_event' => $isEventMode
+        ];
 
         $dbResult = $newsDb->getNewsList($idLang, $queryFilters);
-        $rawNews = $dbResult['items'] ?? [];
+        $rawNews  = $dbResult['items'] ?? [];
 
         if (empty($rawNews)) {
             return '';
         }
 
-        $lastNews = [];
-        $companyDb = new CompanyDb();
-        $companyInfo = $companyDb->getCompanyInfo();
+        $lastNews    = [];
+        $companyDb   = new CompanyDb();
+        $companyInfo = $companyDb->getCompanyInfo() ?: [];
 
         foreach ($rawNews as $row) {
-            $formatted = NewsPresenter::format($row, $currentLang, $siteUrl, $companyInfo);
+            $formatted = NewsPresenter::format($row, $currentLang, $siteUrl, $companyInfo, $skinFolder);
 
-            // Nettoyage des tags avec Url::clean()
             $tags = $newsDb->getNewsTags((int)$formatted['id'], $idLang);
             if ($tags) {
                 foreach ($tags as &$tag) {
@@ -88,16 +92,16 @@ class FrontendController
         }
 
         // =========================================================
-        //  3. RENDU SMARTY SÉCURISÉ
+        // 3. RENDU SMARTY SÉCURISÉ
         // =========================================================
         $view = SmartyTool::getInstance('front');
 
         $view->assign('is_event_widget', $isEventMode);
         $view->assign('last_news', $lastNews);
 
-        // On inclut $currentIndex dans le hash pour garantir que Smarty
-        // génère bien deux blocs distincts en mémoire cache.
-        $cacheId = md5('magixlastnews_' . $hookName . '_' . $itemSlug . '_' . $currentIndex);
+        // Inclusion de la langue et (en mode agenda) de la date du jour pour éviter tout cache périmé
+        $dateSalt = $isEventMode ? '_' . date('Y-m-d') : '';
+        $cacheId  = md5('magixlastnews_' . $idLang . '_' . $hookName . '_' . $itemSlug . '_' . $currentIndex . $dateSalt);
 
         return $view->fetch(ROOT_DIR . 'plugins/MagixLastNews/views/front/widget.tpl', $cacheId);
     }
@@ -108,13 +112,14 @@ class FrontendController
     public static function renderFooterWidget(array $params = []): string
     {
         $currentLang = $params['current_lang'] ?? ['id_lang' => 1, 'iso_lang' => 'fr'];
-        $idLang = (int)$currentLang['id_lang'];
-        $siteUrl = rtrim($params['site_url'] ?? 'http://localhost', '/');
+        $idLang      = (int)($currentLang['id_lang'] ?? 1);
+        $siteUrl     = rtrim((string)($params['site_url'] ?? 'http://localhost'), '/');
+        $skinFolder  = (string)($params['mc_settings']['theme']['value'] ?? 'default');
 
         $newsDb = new NewsDb();
 
         $dbResult = $newsDb->getNewsList($idLang, [
-            'limit' => 3,
+            'limit'    => 3,
             'is_event' => false
         ]);
 
@@ -124,13 +129,12 @@ class FrontendController
             return '';
         }
 
-        $footerNews = [];
-        $companyDb = new CompanyDb();
-        $companyInfo = $companyDb->getCompanyInfo();
+        $footerNews  = [];
+        $companyDb   = new CompanyDb();
+        $companyInfo = $companyDb->getCompanyInfo() ?: [];
 
         foreach ($rawNews as $row) {
-            $formatted = NewsPresenter::format($row, $currentLang, $siteUrl, $companyInfo);
-            $footerNews[] = $formatted;
+            $footerNews[] = NewsPresenter::format($row, $currentLang, $siteUrl, $companyInfo, $skinFolder);
         }
 
         $view = SmartyTool::getInstance('front');

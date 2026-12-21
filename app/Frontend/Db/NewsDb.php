@@ -130,9 +130,6 @@ class NewsDb extends BaseDb
     }
 
     /**
-     * Récupère la liste des actualités paginée avec cache SQL
-     */
-    /**
      * MOTEUR DE LISTING GÉNÉRIQUE (Root, Tags, Archives, Widgets...)
      */
     public function getNewsList(int $idLang, array $filters = []): array
@@ -169,15 +166,26 @@ class NewsDb extends BaseDb
             $qb->where('MONTH(n.date_publish) = :month', ['month' => $filters['month']]);
         }
 
-        // --- NOUVEAU FILTRE & TRI ---
+        // --- FILTRE & TRI ---
         if (isset($filters['is_event'])) {
             if ($filters['is_event'] === true) {
-                // Mode AGENDA : Uniquement les évènements + Tri par date d'évènement
+                // Mode AGENDA : uniquement les évènements
                 $qb->where('n.date_event_start IS NOT NULL');
-                $qb->orderBy('n.date_event_start', 'ASC')
+
+                // Optionnel : exclure les évènements terminés si demandé explicitement
+                if (!empty($filters['upcoming_only'])) {
+                    $qb->where('COALESCE(n.date_event_end, n.date_event_start) >= :event_ref_date', [
+                        'event_ref_date' => date('Y-m-d 00:00:00')
+                    ]);
+                }
+
+                // Évènements à venir/en cours du plus proche au plus éloigné, puis passés du plus récent au plus ancien
+                $qb->orderBy('CASE WHEN COALESCE(n.date_event_end, n.date_event_start) >= CURDATE() THEN 0 ELSE 1 END', 'ASC')
+                    ->orderBy('CASE WHEN COALESCE(n.date_event_end, n.date_event_start) >= CURDATE() THEN n.date_event_start END', 'ASC')
+                    ->orderBy('n.date_event_start', 'DESC')
                     ->orderBy('n.id_news', 'ASC');
             } else {
-                // Mode BLOG : Uniquement les news classiques + Tri par date de publication
+                // Mode BLOG : uniquement les news classiques + tri par date de publication
                 $qb->where('n.date_event_start IS NULL');
                 $qb->orderBy('n.date_publish', 'DESC')
                     ->orderBy('n.id_news', 'DESC');
@@ -190,9 +198,9 @@ class NewsDb extends BaseDb
 
         // OVERRIDE
         $overrides = HookManager::triggerFilter('extendNewsList', []);
-        if (!empty($overrides)) {
+        if (!empty($overrides) && is_array($overrides)) {
             foreach ($overrides as $pluginOverride) {
-                if (isset($pluginOverride['extendQueryParams'])) {
+                if (is_array($pluginOverride) && isset($pluginOverride['extendQueryParams']) && is_array($pluginOverride['extendQueryParams'])) {
                     QueryHelper::applyExtendParams($qb, $pluginOverride['extendQueryParams']);
                 }
             }
@@ -210,6 +218,9 @@ class NewsDb extends BaseDb
         // On différencie les caches selon le type d'affichage demandé (Agenda ou Blog)
         if (isset($filters['is_event'])) {
             $hashParams['is_event'] = $filters['is_event'] ? 1 : 0;
+            if ($filters['is_event'] === true) {
+                $hashParams['event_day'] = date('Y-m-d');
+            }
         }
 
         // 2. Génération de la clé et vérification du cache
@@ -225,7 +236,7 @@ class NewsDb extends BaseDb
         $paginationInfo = $paginator->paginate($qb);
 
         $finalData = [
-            'items' => $this->executeAll($qb) ?: [],
+            'items'      => $this->executeAll($qb) ?: [],
             'pagination' => $paginationInfo
         ];
 
@@ -234,6 +245,7 @@ class NewsDb extends BaseDb
 
         return $finalData;
     }
+
     /**
      * Récupère la configuration et le contenu SEO de la page d'accueil des Actualités
      */
@@ -242,33 +254,28 @@ class NewsDb extends BaseDb
         $cache = $this->getSqlCache();
         $qb = new QueryBuilder();
 
-        //  CORRECTION : On utilise la même structure stricte que HomeDb
         $qb->select(['h.*', 'c.*'])
             ->from('mc_news_home', 'h')
             ->join('mc_news_home_content', 'c', 'h.id_news_home = c.id_news_home')
             ->where('c.id_lang = :lang AND c.published = 1', ['lang' => $idLang])
             ->limit(1);
 
-        // Maintenant $qb->getParams() contient bien ['lang' => $idLang]
         $cacheKey = $cache->generateKey($qb->getSql(), $qb->getParams(), 'news_list');
-
         $data = $cache->get($cacheKey);
 
         if ($data === null) {
-            // Le cache est vide, on interroge la BDD
             $data = $this->executeRow($qb);
 
-            //  CORRECTION : On ne met en cache QUE si on a trouvé des données !
-            // Cela évite de bloquer la page sur un cache "vide" si on oublie de publier dans le backend.
             if ($data !== false) {
                 $cache->set($cacheKey, $data, 3600);
             } else {
-                return []; // On retourne un tableau vide proprement sans l'enregistrer dans le cache
+                return [];
             }
         }
 
         return $data;
     }
+
     /**
      * Récupère uniquement les évènements pour le calendrier (Ultra-léger)
      */

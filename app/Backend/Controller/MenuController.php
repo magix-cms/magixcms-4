@@ -15,7 +15,7 @@ class MenuController extends BaseController {
     public function run(): void
     {
         $action = $_GET['action'] ?? 'index';
-        if (method_exists($this, $action)) {
+        if ($action !== 'run' && method_exists($this, $action)) {
             $this->$action();
         } else {
             $this->index();
@@ -56,11 +56,23 @@ class MenuController extends BaseController {
         }
 
         $db = new MenuDb();
+        $allowedTypes = ['home', 'pages', 'about_page', 'catalog', 'category', 'news', 'calendar', 'plugin', 'external'];
         $type = $_POST['type_link'] ?? 'home';
-        $mode = $_POST['mode_link'] ?? 'simple';
+        if (!in_array($type, $allowedTypes, true)) {
+            $this->jsonResponse(false, 'Type de lien invalide.');
+        }
 
-        // Sécurité : Vérifier le mode
-        if (!in_array($mode, ['simple', 'dropdown', 'mega'])) $mode = 'simple';
+        if ($type === 'calendar' && ($this->siteSettings['calendar_enabled']['value'] ?? '0') !== '1') {
+            $this->jsonResponse(false, "L'agenda doit être activé dans les paramètres avant de pouvoir l'ajouter au menu.");
+        }
+
+        $mode = $_POST['mode_link'] ?? 'simple';
+        if (!in_array($mode, ['simple', 'dropdown', 'mega'], true)) {
+            $mode = 'simple';
+        }
+        if (in_array($type, ['home', 'news', 'calendar', 'external'], true)) {
+            $mode = 'simple';
+        }
 
         // L'ID cible dépend du type sélectionné par l'utilisateur
         $idPage = 0;
@@ -145,8 +157,16 @@ class MenuController extends BaseController {
      */
     public function update(): void
     {
+        $token = $_POST['hashtoken'] ?? '';
+        if (!$this->session->validateToken($token)) {
+            $this->jsonResponse(false, 'Session invalide.');
+        }
+
         $id = (int)($_POST['id_link'] ?? 0);
         $mode = $_POST['mode_link'] ?? 'simple';
+        if (!in_array($mode, ['simple', 'dropdown', 'mega'], true)) {
+            $mode = 'simple';
+        }
         $contents = $_POST['content'] ?? [];
 
         if ($id > 0) {
@@ -167,13 +187,17 @@ class MenuController extends BaseController {
             }
             $this->jsonResponse(true, "Lien mis à jour", ['success' => true]);
         }
+
+        $this->jsonResponse(false, "Lien introuvable.");
     }
 
-    /**
-     * @return void
-     */
     public function delete(): void
     {
+        $token = $_POST['hashtoken'] ?? '';
+        if (!$this->session->validateToken($token)) {
+            $this->jsonResponse(false, 'Session invalide.');
+        }
+
         $id = (int)($_POST['id'] ?? 0);
         if ($id > 0) {
             $db = new MenuDb();
@@ -186,11 +210,13 @@ class MenuController extends BaseController {
         $this->jsonResponse(false, "Erreur de suppression");
     }
 
-    /**
-     * @return void
-     */
     public function reorder(): void
     {
+        $token = $_POST['hashtoken'] ?? '';
+        if (!$this->session->validateToken($token)) {
+            $this->jsonResponse(false, 'Session invalide.');
+        }
+
         $order = $_POST['order'] ?? [];
         if (!empty($order) && is_array($order)) {
             $db = new MenuDb();
@@ -199,6 +225,7 @@ class MenuController extends BaseController {
             }
             $this->jsonResponse(true, "Ordre du menu enregistré");
         }
+        $this->jsonResponse(false, "Erreur lors du tri.");
     }
 
     /**

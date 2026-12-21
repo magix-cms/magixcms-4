@@ -1,3 +1,21 @@
+## [4.0.4] - 2026-12-21
+
+### Ajouté
+- **Menu principal — Lien natif Agenda (`mc_menu`, `install.sql`, `MenuController`, `MenuDb`, `UrlTool`, `appearance/menu/index.tpl`)** :
+  - **Base de données** : Ajout de la valeur `'calendar'` dans l'`ENUM` `mc_menu.type_link`.
+  - **Administration** : Ajout de l'option `Agenda (Root)` dans le formulaire d'ajout (affichée uniquement lorsque `calendar_enabled` est actif), validation par liste blanche dans `MenuController::add()`, forçage en mode `'simple'` pour les racines (`home`, `news`, `calendar`, `external`) et libellés par défaut directs dans `Backend\Db\MenuDb::getTargetName()` (`Accueil`, `Catalogue`, `Actualités`, `Agenda`).
+  - **Routage & Frontend** : Ajout de la route `'calendar'` (`/{iso}/calendar/`) dans `UrlTool::buildUrl()` et prise en charge dans `Frontend\Db\MenuDb::getFrontendTree()` avec masquage automatique du lien si `calendar_enabled` est désactivé dans `mc_setting` (requête exécutée uniquement lorsqu'un lien `calendar` existe dans le menu).
+
+### Modifié
+- **Tri de l'Agenda et cache SQL (`App\Frontend\Db\NewsDb`)** : En mode `is_event === true`, classement des évènements à venir ou en cours du plus proche au plus éloigné (`CASE WHEN COALESCE(n.date_event_end, n.date_event_start) >= CURDATE() ...`), suivi des évènements passés du plus récent au plus ancien pour conserver un bloc rempli en l'absence d'évènements futurs. Ajout du paramètre optionnel `upcoming_only`, ajout de `event_day` (`Y-m-d`) dans la clé de cache SQL `news_list` pour basculer au changement de jour et gardes `is_array()` sur `extendNewsList`.
+
+### Corrigé
+- **Widget `MagixLastNews` (`Plugins\MagixLastNews\src\FrontendController`)** : Lecture prioritaire de `instance_slug` fourni par `HookManager::execFront()` pour distinguer fiablement le mode `calendar` du mode `news` (avec repli sur `getWidgetOrder()`), transmission de `$skinFolder` à `NewsPresenter::format()`, et inclusion de `$idLang` (ainsi que de la date du jour en mode agenda) dans le `$cacheId` Smarty.
+- **Requêtes préparées dans `App\Backend\Db\MenuDb::getTargetName()`** : Remplacement des concaténations SQL par des paramètres liés PDO (`:id`, `:lang`) pour `pages`, `about_page` et `category`.
+
+### Sécurité
+- **Validation CSRF sur la gestion du menu (`App\Backend\Controller\MenuController`, `MenuManager.js` / `MenuManager.min.js`)** : Garde `$action !== 'run'` dans `MenuController::run()`, contrôle du jeton `hashtoken` sur `update()`, `delete()` et `reorder()`, validation de `mode_link` par liste blanche dans `update()`, et ajout de `getCsrfToken()` dans `MenuManager.js` pour transmettre `hashtoken` sur les suppressions et réordonnancements (avec notification toast d'erreur en cas de refus).
+
 ## [4.0.4] - 2026-12-18
 
 ### Ajouté

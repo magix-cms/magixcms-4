@@ -15,6 +15,15 @@ class MenuManager {
         this.bindEvents();
     }
 
+    getCsrfToken() {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta && meta.content) {
+            return meta.content;
+        }
+        const input = document.querySelector('input[name="hashtoken"]');
+        return input ? input.value : '';
+    }
+
     initSortable() {
         const el = document.querySelector('.sortable-list');
         if (el && typeof Sortable !== 'undefined') {
@@ -49,7 +58,7 @@ class MenuManager {
             if (btnDel) {
                 e.preventDefault();
                 this.linkToDelete = btnDel.dataset.id;
-                if (this.deleteModal) this.deleteModal.show(); // Fini le confirm() !
+                if (this.deleteModal) this.deleteModal.show();
             }
         });
 
@@ -69,21 +78,16 @@ class MenuManager {
         const forms = document.querySelectorAll('.add_form, .add_modal_form');
         forms.forEach(form => {
             form.addEventListener('submit', () => {
-                // On laisse MagixForms faire son AJAX, puis on rafraîchit la liste
                 setTimeout(() => {
                     this.refreshList();
-                    // On ferme la modal d'édition si c'est elle qui a été soumise
                     if (form.classList.contains('add_modal_form') && this.modal) {
                         this.modal.hide();
                     }
-                }, 800); // 800ms laisse le temps à la base de données de s'enregistrer
+                }, 800);
             });
         });
     }
 
-    /**
-     * NOUVEAU : Met à jour la liste HTML à droite sans toucher au reste de la page
-     */
     async refreshList() {
         try {
             const response = await fetch(`${this.controllerUrl}&action=getList`, {
@@ -146,6 +150,7 @@ class MenuManager {
         try {
             const formData = new URLSearchParams();
             formData.append('id', idLink);
+            formData.append('hashtoken', this.getCsrfToken());
 
             const response = await fetch(`${this.controllerUrl}&action=delete`, {
                 method: 'POST',
@@ -157,7 +162,6 @@ class MenuManager {
             if (data.status) {
                 if (typeof MagixToast !== 'undefined') MagixToast.success(data.message);
 
-                // Animation douce avant de retirer l'élément
                 const li = document.getElementById(`Menu_${idLink}`);
                 if (li) {
                     li.style.transition = "opacity 0.3s ease";
@@ -175,6 +179,7 @@ class MenuManager {
     async saveOrder(orderArray) {
         try {
             const formData = new URLSearchParams();
+            formData.append('hashtoken', this.getCsrfToken());
             orderArray.forEach((id) => formData.append('order[]', id));
 
             const response = await fetch(`${this.controllerUrl}&action=reorder`, {
@@ -184,8 +189,10 @@ class MenuManager {
             });
 
             const data = await response.json();
-            if (data.status && typeof MagixToast !== 'undefined') {
-                MagixToast.success(data.message);
+            if (data.status) {
+                if (typeof MagixToast !== 'undefined') MagixToast.success(data.message);
+            } else if (typeof MagixToast !== 'undefined') {
+                MagixToast.error(data.message);
             }
         } catch (error) {
             console.error('Erreur de tri:', error);
