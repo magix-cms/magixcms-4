@@ -402,20 +402,24 @@ class ProductController extends BaseController
 
     public function processDeleteImage(): void
     {
+        if (ob_get_length()) ob_clean();
+
         $ids = $_POST['ids'] ?? [];
         if (empty($ids) && isset($_POST['id_img'])) {
             $ids = [$_POST['id_img']];
         }
 
-        $idProduct = (int)($_POST['id_product'] ?? 0);
+        $fallbackProductId = (int)($_POST['id_product'] ?? $_POST['id_pages'] ?? 0);
 
         if (!empty($ids)) {
             $db = new ProductDb();
             $configDb = new ConfigDb();
             $urlTool = new UrlTool();
 
-            $configs = $configDb->fetchImageSizes('product', 'product');
-            $uploadDir = $urlTool->dirUpload('upload/product/' . $idProduct, true);
+            $configs = $configDb->fetchImageSizes('catalog', 'product');
+            if (empty($configs)) {
+                $configs = $configDb->fetchImageSizes('product', 'product');
+            }
 
             $deletedCount = 0;
 
@@ -423,22 +427,28 @@ class ProductController extends BaseController
                 $imgData = $db->deleteImage((int)$idImg);
 
                 if ($imgData && !empty($imgData['name_img'])) {
-                    $filesToDelete = [];
-                    $filename = $imgData['name_img'];
-                    $nameNoExt = pathinfo($filename, PATHINFO_FILENAME);
+                    $targetProductId = (int)($imgData['id_product'] ?? $fallbackProductId);
 
-                    $filesToDelete[] = $uploadDir . $filename;
-                    $filesToDelete[] = $uploadDir . $nameNoExt . '.webp';
+                    if ($targetProductId > 0) {
+                        $uploadDir = $urlTool->dirUpload('upload/product/' . $targetProductId, true);
+                        $filesToDelete = [];
+                        $filename = $imgData['name_img'];
+                        $nameNoExt = pathinfo($filename, PATHINFO_FILENAME);
 
-                    if (!empty($configs)) {
-                        foreach ($configs as $conf) {
-                            $prefix = $conf['prefix'] . '_';
-                            $filesToDelete[] = $uploadDir . $prefix . $filename;
-                            $filesToDelete[] = $uploadDir . $prefix . $nameNoExt . '.webp';
+                        $filesToDelete[] = $uploadDir . $filename;
+                        $filesToDelete[] = $uploadDir . $nameNoExt . '.webp';
+
+                        if (!empty($configs)) {
+                            foreach ($configs as $conf) {
+                                $prefix = $conf['prefix'] . '_';
+                                $filesToDelete[] = $uploadDir . $prefix . $filename;
+                                $filesToDelete[] = $uploadDir . $prefix . $nameNoExt . '.webp';
+                            }
                         }
+
+                        FileTool::remove($filesToDelete);
                     }
 
-                    FileTool::remove($filesToDelete);
                     $deletedCount++;
                 }
             }

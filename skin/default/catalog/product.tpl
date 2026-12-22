@@ -85,6 +85,7 @@
                             </span>
                         {/if}
                     {/if}
+                    {hook name="displayProductMeta" product=$product}
 
                 </div>
 

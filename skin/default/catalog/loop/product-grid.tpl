@@ -61,6 +61,8 @@
                         <h3>
                             <a href="{$item.url}" class="text-decoration-none stretched-link{* text-reset*}" title="{$item.name}">{$item.name}</a>
                         </h3>
+                        {hook name="displayProductCardMeta" product=$item}
+
                         <p class="mb-0 mt-2">
                             {if !empty($item.resume)}
                                 {$item.resume|strip_tags|truncate:$truncate:"..."}

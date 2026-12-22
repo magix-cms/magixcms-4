@@ -27,7 +27,7 @@ class AboutController extends BaseController
     public function run(): void
     {
         $action = $_GET['action'] ?? null;
-        if ($action && method_exists($this, $action)) {
+        if ($action && $action !== 'run' && method_exists($this, $action)) {
             $this->$action();
             return;
         }
@@ -353,40 +353,58 @@ class AboutController extends BaseController
 
     public function processDeleteImage(): void
     {
+        if (ob_get_length()) ob_clean();
+
         $ids = $_POST['ids'] ?? [];
         if (empty($ids) && isset($_POST['id_img'])) {
             $ids = [$_POST['id_img']];
         }
-        $idAbout = (int)($_POST['id_about'] ?? $_POST['id_pages'] ?? 0);
+        $fallbackAboutId = (int)($_POST['id_about'] ?? $_POST['id_pages'] ?? 0);
 
         if (!empty($ids)) {
             $db = new AboutDb();
             $configDb = new ConfigDb();
             $urlTool = new UrlTool();
             $configs = $configDb->fetchImageSizes('about', 'about');
-            $uploadDir = $urlTool->dirUpload('upload/about/' . $idAbout, true);
+
+            $deletedCount = 0;
 
             foreach ($ids as $idImg) {
                 $imgData = $db->deleteAboutImage((int)$idImg);
-                if ($imgData) {
-                    $filename = $imgData['name_img'];
-                    $nameNoExt = pathinfo($filename, PATHINFO_FILENAME);
-                    $files = [$uploadDir . $filename, $uploadDir . $nameNoExt . '.webp'];
-                    foreach ($configs as $conf) {
-                        $p = $conf['prefix'] . '_';
-                        $files[] = $uploadDir . $p . $filename;
-                        $files[] = $uploadDir . $p . $nameNoExt . '.webp';
+                if ($imgData && !empty($imgData['name_img'])) {
+                    $targetAboutId = (int)($imgData['id_about'] ?? $fallbackAboutId);
+
+                    if ($targetAboutId > 0) {
+                        $uploadDir = $urlTool->dirUpload('upload/about/' . $targetAboutId, true);
+                        $filename = $imgData['name_img'];
+                        $nameNoExt = pathinfo($filename, PATHINFO_FILENAME);
+                        $files = [
+                            $uploadDir . $filename,
+                            $uploadDir . $nameNoExt . '.webp'
+                        ];
+
+                        if (!empty($configs)) {
+                            foreach ($configs as $conf) {
+                                $p = $conf['prefix'] . '_';
+                                $files[] = $uploadDir . $p . $filename;
+                                $files[] = $uploadDir . $p . $nameNoExt . '.webp';
+                            }
+                        }
+
+                        FileTool::remove($files);
                     }
-                    FileTool::remove($files);
+
+                    $deletedCount++;
                 }
             }
 
-            //  PURGE DU CACHE
-            CacheManager::clearFrontend('about');
-
-            $this->jsonResponse(true, 'Supprimé');
+            if ($deletedCount > 0) {
+                CacheManager::clearFrontend('about');
+                $this->jsonResponse(true, "$deletedCount image(s) supprimée(s).", ['type' => 'delete_success']);
+            }
         }
-        $this->jsonResponse(false, 'Erreur');
+
+        $this->jsonResponse(false, 'Erreur lors de la suppression.');
     }
 
     public function processOrderImages(): void {
@@ -399,16 +417,23 @@ class AboutController extends BaseController
         $this->jsonResponse(true, 'Ordre sauvegardé');
     }
 
-    public function processSetDefaultImage(): void {
-        $id = (int)$_POST['edit'];
-        $img = (int)$_POST['id_img'];
-        (new AboutDb())->setDefaultImage($id, $img);
+    public function processSetDefaultImage(): void
+    {
+        if (ob_get_length()) ob_clean();
 
-        //  PURGE DU CACHE
-        CacheManager::clearFrontend('about');
+        $id  = (int)($_POST['edit'] ?? 0);
+        $img = (int)($_POST['id_img'] ?? 0);
 
-        $this->jsonResponse(true, 'Défaut mis à jour');
+        if ($id > 0 && $img > 0) {
+            if ((new AboutDb())->setDefaultImage($id, $img)) {
+                CacheManager::clearFrontend('about');
+                $this->jsonResponse(true, 'Image par défaut mise à jour.', ['type' => 'update']);
+            }
+        }
+
+        $this->jsonResponse(false, 'Paramètres manquants ou erreur lors de la mise à jour.');
     }
+
 
     public function delete(): void {
         $rawToken = $_POST['hashtoken'] ?? $_GET['hashtoken'] ?? '';

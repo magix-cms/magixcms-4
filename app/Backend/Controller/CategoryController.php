@@ -400,20 +400,24 @@ class CategoryController extends BaseController
 
     public function processDeleteImage(): void
     {
+        if (ob_get_length()) ob_clean();
+
         $ids = $_POST['ids'] ?? [];
         if (empty($ids) && isset($_POST['id_img'])) {
             $ids = [$_POST['id_img']];
         }
 
-        $idCat = (int)($_POST['id_cat'] ?? 0);
+        $fallbackCatId = (int)($_POST['id_cat'] ?? $_POST['id_pages'] ?? 0);
 
         if (!empty($ids)) {
             $db = new CategoryDb();
             $configDb = new ConfigDb();
             $urlTool = new UrlTool();
 
-            $configs = $configDb->fetchImageSizes('category', 'category');
-            $uploadDir = $urlTool->dirUpload('upload/category/' . $idCat, true);
+            $configs = $configDb->fetchImageSizes('catalog', 'category');
+            if (empty($configs)) {
+                $configs = $configDb->fetchImageSizes('category', 'category');
+            }
 
             $deletedCount = 0;
 
@@ -421,30 +425,34 @@ class CategoryController extends BaseController
                 $imgData = $db->deleteImage((int)$idImg);
 
                 if ($imgData && !empty($imgData['name_img'])) {
-                    $filesToDelete = [];
-                    $filename = $imgData['name_img'];
-                    $nameNoExt = pathinfo($filename, PATHINFO_FILENAME);
+                    $targetCatId = (int)($imgData['id_cat'] ?? $fallbackCatId);
 
-                    $filesToDelete[] = $uploadDir . $filename;
-                    $filesToDelete[] = $uploadDir . $nameNoExt . '.webp';
+                    if ($targetCatId > 0) {
+                        $uploadDir = $urlTool->dirUpload('upload/category/' . $targetCatId, true);
+                        $filesToDelete = [];
+                        $filename = $imgData['name_img'];
+                        $nameNoExt = pathinfo($filename, PATHINFO_FILENAME);
 
-                    if (!empty($configs)) {
-                        foreach ($configs as $conf) {
-                            $prefix = $conf['prefix'] . '_';
-                            $filesToDelete[] = $uploadDir . $prefix . $filename;
-                            $filesToDelete[] = $uploadDir . $prefix . $nameNoExt . '.webp';
+                        $filesToDelete[] = $uploadDir . $filename;
+                        $filesToDelete[] = $uploadDir . $nameNoExt . '.webp';
+
+                        if (!empty($configs)) {
+                            foreach ($configs as $conf) {
+                                $prefix = $conf['prefix'] . '_';
+                                $filesToDelete[] = $uploadDir . $prefix . $filename;
+                                $filesToDelete[] = $uploadDir . $prefix . $nameNoExt . '.webp';
+                            }
                         }
+
+                        FileTool::remove($filesToDelete);
                     }
 
-                    FileTool::remove($filesToDelete);
                     $deletedCount++;
                 }
             }
 
             if ($deletedCount > 0) {
-                //  PURGE DU CACHE
                 CacheManager::clearFrontend('category');
-
                 $this->jsonResponse(true, "$deletedCount image(s) supprimée(s).", ['type' => 'delete_success']);
             }
         }
@@ -634,4 +642,39 @@ class CategoryController extends BaseController
 
         $this->view->display('category/tinymce_popup.tpl');
     }
+    public function processSetDefaultImage(): void
+    {
+        if (ob_get_length()) ob_clean();
+
+        $idCat = (int)($_POST['edit'] ?? $_POST['id_cat'] ?? 0);
+        $idImg = (int)($_POST['id_img'] ?? 0);
+
+        if ($idCat > 0 && $idImg > 0) {
+            $db = new CategoryDb();
+            if ($db->setDefaultImage($idCat, $idImg)) {
+                CacheManager::clearFrontend('category');
+                $this->jsonResponse(true, 'Image par défaut mise à jour.');
+            }
+        }
+
+        $this->jsonResponse(false, "Impossible de définir l'image par défaut.");
+    }
+
+    public function processOrderImages(): void
+    {
+        if (ob_get_length()) ob_clean();
+
+        $ids = $_POST['image'] ?? [];
+
+        if (!empty($ids) && is_array($ids)) {
+            $db = new CategoryDb();
+            if ($db->reorderImages($ids)) {
+                CacheManager::clearFrontend('category');
+                $this->jsonResponse(true, "Ordre des images sauvegardé.");
+            }
+        }
+
+        $this->jsonResponse(false, "Erreur lors de la mise à jour de l'ordre.");
+    }
+
 }

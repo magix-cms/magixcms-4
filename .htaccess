@@ -216,6 +216,7 @@ ErrorDocument 500 /index.php?http_error=500
 
     # A placer juste avant "5. RÉÉCRITURE EN CASCADE"
     RewriteRule ^(.*)/Array/?$ /$1 [R=301,L]
+
     # ----------------------------------------------------------------------
     # 5. RÉÉCRITURE EN CASCADE (Logique URL Front-end Interne)
     # ----------------------------------------------------------------------
@@ -223,7 +224,7 @@ ErrorDocument 500 /index.php?http_error=500
     RewriteCond %{REQUEST_FILENAME} !-d
 
     # A. Extraction de la langue (/fr/...) -> Transformé en ?lang=fr
-    RewriteCond %{QUERY_STRING} !(lang)+
+    RewriteCond %{QUERY_STRING} !(^|&)lang=
     RewriteRule ^([a-zA-Z]{2})/(.*) /$2?lang=$1 [QSA,L]
 
     # C. Web Service
@@ -233,37 +234,46 @@ ErrorDocument 500 /index.php?http_error=500
     RewriteRule ^webservice/([a-zA-Z]+)/([0-9]+)/([a-zA-Z0-9]+)/?$ /index.php?controller=webservice&collection=$1&id=$2&action=$3 [QSA,L]
 
     # D. Pagination
-    RewriteCond %{QUERY_STRING} !(page)+
+    RewriteCond %{QUERY_STRING} !(^|&)page=
     RewriteRule (.*)/page/(\d+)/?$ /$1?page=$2 [QSA,L]
 
     # E. Tags (News)
-    RewriteCond %{QUERY_STRING} !(tag)+
+    RewriteCond %{QUERY_STRING} !(^|&)tag=
     RewriteRule (.*)/tag/([0-9]+)-([-_0-9a-zA-Z]+)/?$ /$1?tag=$2 [QSA,L]
 
     # F0. Extraction Double ID et URL (Catégorie + Produit)
-    RewriteCond %{QUERY_STRING} !(id=)
+    RewriteCond %{QUERY_STRING} !(^|&)id=
     RewriteRule (.*)/([0-9]+)-([-_0-9a-zA-Z]+)/([0-9]+)-([-_0-9a-zA-Z]+)/?$ /$1?id_parent=$2&url_parent=$3&id=$4&url=$5 [QSA,L]
 
     # F. Extraction ID et URL (Articles, Catégories, Pages)
-    RewriteCond %{QUERY_STRING} !(id=)
+    RewriteCond %{QUERY_STRING} !(^|&)id=
     RewriteRule (.*)/([0-9]+)-([-_0-9a-zA-Z]+)/?$ /$1?id=$2&url=$3 [QSA,L]
 
     # G. Dates
     RewriteRule (.*)/(\d{4}/\d{2}/\d{2})/?$ /$1?date=$2 [QSA,L]
-    RewriteCond %{QUERY_STRING} !(year)+
+    RewriteCond %{QUERY_STRING} !(^|&)year=
     RewriteRule (.*)/(\d{4})/(\d{2})/?$ /$1?year=$2&month=$3 [QSA,L]
-    RewriteCond %{QUERY_STRING} !(year)+
+    RewriteCond %{QUERY_STRING} !(^|&)year=
     RewriteRule (.*)/(\d{4})/?$ /$1?year=$2 [QSA,L]
 
     # H. Action & Hash Custom
-    RewriteCond %{QUERY_STRING} !(action)+
+    RewriteCond %{QUERY_STRING} !(^|&)action=
     RewriteRule (.*)/([0-9a-zA-Z]+)/?$ /$1?action=$2 [QSA,L]
-    RewriteCond %{QUERY_STRING} !(hash)+
+    RewriteCond %{QUERY_STRING} !(^|&)hash=
     RewriteRule (.*)/([0-9a-zA-Z]+)/?$ /$1?hash=$2 [QSA,L]
 
+    # ----------------------------------------------------------------------
     # 6. POINT DE CHUTE FINAL (CONTROLLER)
+    # ----------------------------------------------------------------------
+
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteRule ^([0-9a-zA-Z]+)/?$ /index.php?controller=$1 [QSA,L]
+
+    # 7. FALLBACK 404 (URLs inconnues avec tirets ou segments non reconnus)
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_URI} !\.(?:ico|png|jpe?g|gif|webp|svg|css|js|map|woff2?|ttf|eot)$ [NC]
+    RewriteRule ^ /index.php?controller=error [QSA,L]
 
 </IfModule>

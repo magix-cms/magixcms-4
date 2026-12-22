@@ -50,6 +50,14 @@ SmartyTool::registerContext('front', [
 ]);
 
 // 5. Logique de Routage (Préparé pour le .htaccess)
+if (isset($_GET['http_error'])) {
+    $requestedController = 'Error';
+} else {
+    // Si le .htaccess n'envoie pas de contrôleur, on charge 'Home' (l'accueil public)
+    $requestedController = $_GET['controller'] ?? 'Home';
+}
+
+// 5. Logique de Routage (Préparé pour le .htaccess)
 // Si le .htaccess n'envoie pas de contrôleur, on charge 'Home' (l'accueil public)
 $requestedController = $_GET['controller'] ?? 'Home';
 $actionName = $_GET['action'] ?? 'run';

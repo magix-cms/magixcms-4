@@ -1,3 +1,16 @@
+## [4.0.4] - 2026-12-22
+
+### Corrigé
+- **Routage des URLs avec paramètres de tracking et fallback 404 (`.htaccess`, `index.php`)** :
+  - Ancrage strict de toutes les conditions `RewriteCond %{QUERY_STRING}` de la réécriture en cascade avec `(^|&)<param>=` (`lang`, `page`, `tag`, `id`, `year`, `action`, `hash`), empêchant les paramètres marketing se terminant par `id=` (`?fbclid=`, `?gclid=`, `?srsltid=`, `?msclkid=`, etc.) de bloquer l'extraction des identifiants et de renvoyer vers la page d'accueil.
+  - Ajout d'une règle de repli 404 (`controller=error`) en fin de `.htaccess` pour les URLs inconnues contenant des tirets ou segments non reconnus (tout en préservant `?lang=` et en excluant les ressources statiques).
+  - Prise en charge de `$_GET['http_error']` dans `index.php` afin de router les `ErrorDocument` Apache vers `ErrorController` au lieu de `HomeController`, et ajout d'un `exit;` après la redirection vers `/install/`.
+- **Galeries d'images Catalogue et À propos (`CategoryController`, `ProductController`, `AboutController`, `MagixGallery.js`)** :
+  - Ajout des actions manquantes `processSetDefaultImage()` et `processOrderImages()` dans `App\Backend\Controller\CategoryController`, corrigeant l'erreur JSON (`Unexpected token '<'`) provoquée par le repli sur le rendu HTML du listing.
+  - Correction de la suppression physique des images dans `CategoryController::processDeleteImage()` et `ProductController::processDeleteImage()` : résolution du dossier cible en priorité depuis l'identifiant retourné par la base (`$imgData['id_cat']` / `$imgData['id_product']` avec repli sur `$_POST`) pour supprimer effectivement les fichiers sans créer de dossier `0/`, et alignement des tailles sur `fetchImageSizes('catalog', 'category')` et `fetchImageSizes('catalog', 'product')` (avec repli rétrocompatible) afin de supprimer également les variantes préfixées et `.webp`.
+  - Même fiabilisation de `processDeleteImage()` et sécurisation de `processSetDefaultImage()` (`ob_clean()` et validation stricte `> 0`) dans `App\Backend\Controller\AboutController`, avec ajout de la garde `$action !== 'run'` dans `run()`.
+  - Ajout de la gestion d'erreurs (`.catch()` et notification `MagixToast.error`) dans `MagixGallery.js` (`handleSetDefault()`).
+
 ## [4.0.4] - 2026-12-21
 
 ### Ajouté

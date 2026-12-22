@@ -245,6 +245,14 @@ class MagixGallery {
             .then(data => {
                 if (data.success === true || data.status === true) {
                     this.reloadGallery();
+                } else if (typeof MagixToast !== 'undefined') {
+                    MagixToast.error(data.message || "Erreur lors de la mise à jour.");
+                }
+            })
+            .catch(err => {
+                console.error("Erreur image par défaut:", err);
+                if (typeof MagixToast !== 'undefined') {
+                    MagixToast.error('Erreur réseau ou réponse invalide du serveur.');
                 }
             });
     }

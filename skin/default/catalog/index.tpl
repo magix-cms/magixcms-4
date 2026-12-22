@@ -54,6 +54,7 @@
                 </div>
 
                 <div class="col-12">
+                    {hook name="displayCatalogFilters"}
                     {if isset($catalog_home.products) && $catalog_home.products|count > 0}
                         {include file="catalog/loop/product-grid.tpl" data=$catalog_home.products classType="normal"}
 

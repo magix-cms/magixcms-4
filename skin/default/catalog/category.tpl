@@ -90,6 +90,7 @@
     {/if}
 
     <section class="category-products mt-4">
+        {hook name="displayCatalogFilters" id_cat=$category.id}
         {if isset($category.products) && $category.products|count > 0}
             <div class="row">
                 <div class="col-12 mb-4">
