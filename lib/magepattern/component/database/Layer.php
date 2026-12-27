@@ -251,6 +251,68 @@ class Layer
     }
 
     /**
+     * Indique si une transaction PDO est actuellement active sur cette instance
+     * (n'ouvre pas de connexion si aucune n'est encore établie)
+     *
+     * @return bool
+     */
+    public function inTransaction(): bool
+    {
+        if ($this->pdo === null) {
+            return false;
+        }
+
+        $this->inTransaction = $this->pdo->inTransaction();
+        return $this->inTransaction;
+    }
+
+    /**
+     * Exécute un traitement dans une transaction PDO avec commit/rollBack automatiques.
+     * Si une transaction est déjà ouverte, exécute directement le callback dedans
+     * sans ouvrir ni fermer de transaction supplémentaire.
+     *
+     * @param callable $callback Signature : fn(Layer $layer, \PDO $pdo): mixed
+     * @return mixed Valeur retournée par le callback
+     * @throws \Throwable Relance toute exception après annulation de la transaction
+     */
+    public function runInTransaction(callable $callback): mixed
+    {
+        $pdo = $this->connection();
+        if (!$pdo instanceof \PDO) {
+            throw new \RuntimeException('Database connection is not available.');
+        }
+
+        // Réutilisation transparente si une transaction parente est déjà active
+        if ($pdo->inTransaction()) {
+            $this->inTransaction = true;
+            return $callback($this, $pdo);
+        }
+
+        if (!$pdo->beginTransaction()) {
+            throw new \RuntimeException('Could not start PDO transaction.');
+        }
+        $this->inTransaction = true;
+
+        try {
+            $result = $callback($this, $pdo);
+
+            if ($pdo->inTransaction()) {
+                $pdo->commit();
+            }
+
+            return $result;
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        } finally {
+            $this->inTransaction = $pdo->inTransaction();
+        }
+    }
+
+
+    /**
      * @param string $type
      * @param string $sql
      * @param array $execute
