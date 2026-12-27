@@ -172,7 +172,8 @@ class ExcelTool
     }
 
     /**
-     * Lit un fichier .xlsx ou .csv et retourne ses lignes sous forme de tableau PHP
+     * Lit un fichier .xlsx ou .csv et retourne toutes ses lignes sous forme de tableau PHP
+     * (À réserver aux petits/moyens fichiers ; utiliser eachRow() pour les imports volumineux)
      *
      * @param string $filePath   Chemin absolu vers le fichier
      * @param bool   $hasHeader  Si true, utilise la première ligne comme clés associatives
@@ -181,13 +182,56 @@ class ExcelTool
      */
     public function read(string $filePath, bool $hasHeader = true, int $sheetIndex = 1): array
     {
-        if (!file_exists($filePath) || !is_readable($filePath)) {
-            return [];
+        $rows = [];
+
+        $this->eachRow(
+            $filePath,
+            static function (array $row) use (&$rows): void {
+                $rows[] = $row;
+            },
+            $hasHeader,
+            $sheetIndex
+        );
+
+        return $rows;
+    }
+
+    /**
+     * Parcourt un fichier .xlsx ou .csv ligne par ligne en streaming (mémoire constante)
+     *
+     * @param string   $filePath   Chemin absolu vers le fichier
+     * @param callable $callback   Fonction appelée pour chaque ligne de données :
+     *                             fn(array $row, int $lineNumber): mixed
+     *                             Retourner strictement `false` interrompt la lecture.
+     * @param bool     $hasHeader  Si true, utilise la première ligne comme clés associatives
+     * @param int      $sheetIndex Index de l'onglet à lire pour les XLSX (1 par défaut)
+     * @return int Nombre total de lignes de données traitées
+     */
+    public function eachRow(string $filePath, callable $callback, bool $hasHeader = true, int $sheetIndex = 1): int
+    {
+        if (!is_file($filePath) || !is_readable($filePath)) {
+            return 0;
         }
 
-        $format = $this->detectFormat($filePath);
-        $rows = [];
-        $headers = [];
+        $format     = $this->detectFormat($filePath);
+        $sheetIndex = max(1, $sheetIndex);
+
+        if ($format === 'xlsx' && !self::isXlsxSupported()) {
+            Logger::getInstance()->log(
+                'Lecture XLSX impossible : extensions manquantes (' . implode(', ', self::getMissingXlsxExtensions()) . ')',
+                'php',
+                'error',
+                Logger::LOG_MONTH,
+                Logger::LOG_LEVEL_ERROR
+            );
+            return 0;
+        }
+
+        $reader     = null;
+        $isOpen     = false;
+        $inCallback = false;
+        $processed  = 0;
+        $headers    = [];
 
         try {
             if ($format === 'csv') {
@@ -199,6 +243,7 @@ class ExcelTool
             }
 
             $reader->open($filePath);
+            $isOpen = true;
 
             $currentSheetIndex = 0;
             foreach ($reader->getSheetIterator() as $sheet) {
@@ -208,35 +253,57 @@ class ExcelTool
                 }
 
                 foreach ($sheet->getRowIterator() as $rowIndex => $row) {
-                    $values = $row->toArray();
+                    $lineNumber = (int)$rowIndex;
+                    $values     = $row->toArray();
 
-                    if ($hasHeader && $rowIndex === 1) {
+                    if ($hasHeader && $lineNumber === 1) {
                         $headers = array_map(static fn($v): string => trim((string)$v), $values);
+                        if (isset($headers[0]) && str_starts_with($headers[0], "\xEF\xBB\xBF")) {
+                            $headers[0] = substr($headers[0], 3);
+                        }
                         continue;
                     }
 
                     if ($hasHeader && !empty($headers)) {
-                        $assoc = [];
+                        $rowData = [];
                         foreach ($headers as $idx => $key) {
                             $colKey = $key !== '' ? $key : 'col_' . $idx;
-                            $assoc[$colKey] = $values[$idx] ?? null;
+                            $rowData[$colKey] = $values[$idx] ?? null;
                         }
-                        $rows[] = $assoc;
                     } else {
-                        $rows[] = $values;
+                        $rowData = $values;
+                    }
+
+                    $inCallback = true;
+                    $result     = $callback($rowData, $lineNumber);
+                    $inCallback = false;
+
+                    $processed++;
+
+                    if ($result === false) {
+                        break;
                     }
                 }
 
                 break;
             }
-
-            $reader->close();
         } catch (\Throwable $e) {
+            if ($inCallback) {
+                // On laisse remonter les exceptions métier du développeur (ex. rollback transactionnel)
+                throw $e;
+            }
             Logger::getInstance()->log($e, 'php', 'error', Logger::LOG_MONTH, Logger::LOG_LEVEL_ERROR);
-            return [];
+        } finally {
+            if ($isOpen && $reader !== null) {
+                try {
+                    $reader->close();
+                } catch (\Throwable $e) {
+                    // Ignoré si le flux est déjà fermé
+                }
+            }
         }
 
-        return $rows;
+        return $processed;
     }
 
     /**
