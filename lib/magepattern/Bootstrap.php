@@ -51,7 +51,8 @@ final class Bootstrap
         'mailer'       => __DIR__ . '/package/mailer/vendor/autoload.php',
         'mobiledetect' => __DIR__ . '/package/mobiledetect/vendor/autoload.php',
         'dompdf'       => __DIR__ . '/package/dompdf/vendor/autoload.php',
-        'htmlpurifier' => __DIR__ . '/package/htmlpurifier/vendor/autoload.php'
+        'htmlpurifier' => __DIR__ . '/package/htmlpurifier/vendor/autoload.php',
+        'openspout'    => __DIR__ . '/package/openspout/vendor/autoload.php'
     ];
 
     /**

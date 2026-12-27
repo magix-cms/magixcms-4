@@ -1,0 +1,13 @@
+{
+  "require": {
+    "openspout/openspout": "4.28.5"
+  },
+  "config": {
+    "platform": {
+      "php": "8.2.0"
+    },
+    "audit": {
+      "block-insecure": false
+    }
+  }
+}
