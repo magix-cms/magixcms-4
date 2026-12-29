@@ -532,18 +532,19 @@ CREATE TABLE IF NOT EXISTS `mc_hook` (
     ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 INSERT INTO `mc_hook` (`id_hook`, `name`, `title`, `description`, `position`) VALUES
-(1, 'displayHomeTop', 'Haut de page (Accueil)', 'Zone située juste sous le slider ou le header', 1),
-(2, 'displayHomeBottom', 'Bas de page (Accueil)', 'Zone pour les produits phares ou réassurance', 2),
-(3, 'displayLeftColumn', 'Colonne de gauche', 'Utilisée sur les pages catégories ou CMS', 3),
-(4, 'displayPageBottom', 'Bas de page (CMS)', 'Zone située sous le contenu principal des pages', 4),
-(5, 'displayCategoryBottom', 'Bas de page (Catégorie)', 'Idéal pour le contenu SEO en bas de liste', 5),
-(6, 'displayProductExtraContent', 'Contenu supplémentaire (Produit)', 'Zone pour les blocs de texte sur la fiche produit', 6),
-(7, 'displayNewsBottom', 'Bas de page (News)', 'Zone située sous le contenu principal des news', 7),
-(8, 'displayFooter', 'Pied de page (Global)', 'Zone pour les widgets du footer (Pleine largeur)', 8),
-(9, 'displayFooterColLeft', 'Pied de page - Gauche', 'Colonne de gauche du footer (ex: Réseaux sociaux)', 9),
-(10, 'displayFooterColCenter', 'Pied de page - Centre', 'Colonne centrale du footer (ex: Menu rapide)', 10),
-(11, 'displayFooterColRight', 'Pied de page - Droite', 'Colonne de droite du footer (ex: Dernières actualités)', 11),
-(12, 'displayFooterBottom', 'Bas du pied de page', 'Zone pleine largeur sous les colonnes', 12);
+    (1, 'displayHomeTop', 'Haut de page (Accueil)', 'Zone située juste sous le slider ou le header', 1),
+    (2, 'displayHomeBottom', 'Bas de page (Accueil)', 'Zone pour les produits phares ou réassurance', 2),
+    (3, 'displayLeftColumn', 'Colonne de gauche', 'Utilisée sur les pages catégories ou CMS', 3),
+    (4, 'displayPageBottom', 'Bas de page (CMS)', 'Zone située sous le contenu principal des pages', 4),
+    (5, 'displayCategoryBottom', 'Bas de page (Catégorie)', 'Idéal pour le contenu SEO en bas de liste', 5),
+    (6, 'displayProductExtraContent', 'Contenu supplémentaire (Produit)', 'Zone pour les blocs de texte sur la fiche produit', 6),
+    (7, 'displayNewsBottom', 'Bas de page (News)', 'Zone située sous le contenu principal des news', 7),
+    (8, 'displayFooter', 'Pied de page (Global)', 'Zone pour les widgets du footer (Pleine largeur)', 8),
+    (9, 'displayFooterColLeft', 'Pied de page - Gauche', 'Colonne de gauche du footer (ex: Réseaux sociaux)', 9),
+    (10, 'displayFooterColCenter', 'Pied de page - Centre', 'Colonne centrale du footer (ex: Menu rapide)', 10),
+    (11, 'displayFooterColRight', 'Pied de page - Droite', 'Colonne de droite du footer (ex: Dernières actualités)', 11),
+    (12, 'displayFooterBottom', 'Bas du pied de page', 'Zone pleine largeur sous les colonnes', 12),
+    (13, 'displayProductPrivateVideos', 'Vidéos privées (Produit)', 'Zone réservée aux vidéos privées débloquées après achat (ex: Magixcartpay)', 13);
 
 CREATE TABLE IF NOT EXISTS `mc_hook_item` (
     `id_item` int UNSIGNED NOT NULL AUTO_INCREMENT,

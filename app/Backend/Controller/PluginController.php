@@ -9,6 +9,7 @@ use App\Backend\Db\DashboardDb;
 use App\Backend\Db\LayoutDb;
 use App\Backend\Db\ThemeDb;
 use Magepattern\Component\File\FileTool;
+use App\Component\Cache\CacheManager;
 
 class PluginController extends BaseController
 {
@@ -185,10 +186,31 @@ class PluginController extends BaseController
                     $hookMap[$h['name']] = (int)$h['id_hook'];
                 }
 
+                $hooksAdded = false;
                 foreach ($defaultHooks as $hookName) {
                     if (isset($hookMap[$hookName])) {
-                        $layoutDb->addItem($hookMap[$hookName], $pluginName);
+                        $idHook = $hookMap[$hookName];
+                        $existingItems = $layoutDb->getItemsByHook($idHook) ?: [];
+                        $alreadyHooked = false;
+
+                        foreach ($existingItems as $item) {
+                            if (
+                                ($item['module_name'] ?? '') === $pluginName
+                                && (empty($item['item_slug']) || $item['item_slug'] === 'default')
+                            ) {
+                                $alreadyHooked = true;
+                                break;
+                            }
+                        }
+
+                        if (!$alreadyHooked && $layoutDb->addItem($idHook, $pluginName)) {
+                            $hooksAdded = true;
+                        }
                     }
+                }
+
+                if ($hooksAdded) {
+                    CacheManager::clearFrontend('layout');
                 }
             }
 
@@ -281,8 +303,10 @@ class PluginController extends BaseController
             $dashDb = new DashboardDb();
             $dashDb->removeWidgetGlobally($pluginName);
 
-            // C. Nettoyage du Layout Frontend
+            // C. Nettoyage du Layout Frontend + Purge du cache
             $db->removePluginFromFrontendLayout($pluginName);
+            CacheManager::clearFrontend('layout');
+            CacheManager::clearFrontend(strtolower($pluginName));
 
             // D. Nettoyage du dossier Upload associé (Ex: /upload/contact/)
             $uploadDir = ROOT_DIR . 'upload' . DS . strtolower($pluginName);

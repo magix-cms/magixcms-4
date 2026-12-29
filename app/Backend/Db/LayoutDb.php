@@ -163,4 +163,65 @@ class LayoutDb extends BaseDb
             $this->reorder($ids);
         }
     }
+    public function getHookById(int $idHook): array|false
+    {
+        $qb = new QueryBuilder();
+        $qb->select(['*'])
+            ->from('mc_hook')
+            ->where('id_hook = :id', ['id' => $idHook])
+            ->limit(1);
+
+        return $this->executeRow($qb);
+    }
+
+    public function hookExists(string $name): bool
+    {
+        $qb = new QueryBuilder();
+        $qb->select(['id_hook'])
+            ->from('mc_hook')
+            ->where('name = :name', ['name' => $name])
+            ->limit(1);
+
+        return (bool)$this->executeRow($qb);
+    }
+
+    public function addHook(string $name, string $title, ?string $description = null): bool
+    {
+        $qbMax = new QueryBuilder();
+        $qbMax->select(['MAX(position) as max_pos'])
+            ->from('mc_hook');
+
+        $res = $this->executeRow($qbMax);
+        $newPos = (int)($res['max_pos'] ?? 0) + 1;
+
+        $qb = new QueryBuilder();
+        $qb->insert('mc_hook', [
+            'name'        => $name,
+            'title'       => $title,
+            'description' => ($description !== null && $description !== '') ? $description : null,
+            'position'    => $newPos
+        ]);
+
+        return $this->executeInsert($qb);
+    }
+
+    public function countItemsByHook(int $idHook): int
+    {
+        $qb = new QueryBuilder();
+        $qb->select(['COUNT(id_item) as total'])
+            ->from('mc_hook_item')
+            ->where('id_hook = :id', ['id' => $idHook]);
+
+        $res = $this->executeRow($qb);
+        return (int)($res['total'] ?? 0);
+    }
+
+    public function deleteHook(int $idHook): bool
+    {
+        $qb = new QueryBuilder();
+        $qb->delete('mc_hook')
+            ->where('id_hook = :id', ['id' => $idHook]);
+
+        return $this->executeDelete($qb);
+    }
 }

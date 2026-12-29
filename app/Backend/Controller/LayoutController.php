@@ -14,12 +14,36 @@ class LayoutController extends BaseController
 {
     protected LayoutDb $layoutDb;
 
+    private const CORE_HOOKS = [
+        'displayHomeTop',
+        'displayHomeBottom',
+        'displayLeftColumn',
+        'displayPageBottom',
+        'displayCategoryBottom',
+        'displayProductExtraContent',
+        'displayProductPrivateVideos',
+        'displayNewsBottom',
+        'displayFooter',
+        'displayFooterColLeft',
+        'displayFooterColCenter',
+        'displayFooterColRight',
+        'displayFooterBottom'
+    ];
+
+    /**
+     *
+     */
     public function __construct()
     {
         parent::__construct();
         $this->layoutDb = new LayoutDb();
     }
 
+    /**
+     * @return void
+     * @throws \Random\RandomException
+     * @throws \Smarty\Exception
+     */
     public function run(): void
     {
         $action = $_GET['action'] ?? 'index';
@@ -30,6 +54,11 @@ class LayoutController extends BaseController
         }
     }
 
+    /**
+     * @return void
+     * @throws \Random\RandomException
+     * @throws \Smarty\Exception
+     */
     public function index(): void
     {
         $view = SmartyTool::getInstance('admin');
@@ -44,8 +73,9 @@ class LayoutController extends BaseController
         foreach ($hooks as $hook) {
             $hookName = $hook['name'];
             $zoneData = [
-                'info' => $hook,
-                'items' => $this->layoutDb->getItemsByHook((int)$hook['id_hook']) ?: []
+                'info'    => $hook,
+                'is_core' => in_array($hookName, self::CORE_HOOKS, true),
+                'items'   => $this->layoutDb->getItemsByHook((int)$hook['id_hook']) ?: []
             ];
 
             if (str_contains($hookName, 'Home')) {
@@ -69,6 +99,9 @@ class LayoutController extends BaseController
         $view->display('layout/index.tpl');
     }
 
+    /**
+     * @return array
+     */
     private function getAvailablePlugins(): array
     {
         $pluginsDir = ROOT_DIR . 'plugins';
@@ -110,6 +143,9 @@ class LayoutController extends BaseController
         return $plugins;
     }
 
+    /**
+     * @return void
+     */
     public function add(): void
     {
         if (!Request::isMethod('POST')) $this->jsonResponse(false, 'Méthode non autorisée.');
@@ -139,6 +175,9 @@ class LayoutController extends BaseController
         $this->jsonResponse(false, 'Erreur lors de l\'ajout.');
     }
 
+    /**
+     * @return void
+     */
     public function delete(): void
     {
         $token = $_GET['hashtoken'] ?? '';
@@ -155,6 +194,9 @@ class LayoutController extends BaseController
         $this->jsonResponse(false, 'Erreur de suppression.');
     }
 
+    /**
+     * @return void
+     */
     public function toggle(): void
     {
         $token = $_GET['hashtoken'] ?? '';
@@ -171,6 +213,9 @@ class LayoutController extends BaseController
         $this->jsonResponse(false, 'Erreur de mise à jour.');
     }
 
+    /**
+     * @return void
+     */
     public function move(): void
     {
         $token = $_GET['hashtoken'] ?? '';
@@ -195,6 +240,9 @@ class LayoutController extends BaseController
         $this->jsonResponse(false, "Action impossible.");
     }
 
+    /**
+     * @return void
+     */
     public function sort(): void
     {
         $token = $_POST['hashtoken'] ?? '';
@@ -216,5 +264,89 @@ class LayoutController extends BaseController
         }
 
         $this->jsonResponse(false, "Données invalides ou aucun changement.");
+    }
+
+    /**
+     * @return void
+     */
+    public function addHook(): void
+    {
+        if (!Request::isMethod('POST')) {
+            $this->jsonResponse(false, 'Méthode non autorisée.');
+        }
+
+        $token = $_POST['hashtoken'] ?? '';
+        if (!$this->session->validateToken($token)) {
+            $this->jsonResponse(false, 'Jeton invalide.');
+        }
+
+        $name        = trim((string)($_POST['hook_name'] ?? ''));
+        $title       = FormTool::simpleClean($_POST['hook_title'] ?? '');
+        $description = FormTool::simpleClean($_POST['hook_description'] ?? '');
+
+        // Format strict : commence par une lettre, alphanumérique + underscore, 3 à 64 caractères
+        if (!preg_match('/^[a-zA-Z][a-zA-Z0-9_]{2,63}$/', $name)) {
+            $this->jsonResponse(
+                false,
+                'Nom technique invalide (3 à 64 caractères alphanumériques, sans espace, ex: displayProductPrivateVideos).'
+            );
+        }
+
+        if ($title === '') {
+            $this->jsonResponse(false, 'Le titre lisible du hook est obligatoire.');
+        }
+
+        if ($this->layoutDb->hookExists($name)) {
+            $this->jsonResponse(false, "Le hook « {$name} » existe déjà.");
+        }
+
+        $title = mb_substr($title, 0, 128);
+
+        if ($this->layoutDb->addHook($name, $title, $description)) {
+            CacheManager::clearFrontend('layout');
+            $this->jsonResponse(true, "Zone « {$name} » créée avec succès.", ['reload' => true]);
+        }
+
+        $this->jsonResponse(false, 'Erreur lors de la création du hook.');
+    }
+
+    /**
+     * @return void
+     */
+    public function deleteHook(): void
+    {
+        if (!Request::isMethod('POST')) {
+            $this->jsonResponse(false, 'Méthode non autorisée.');
+        }
+
+        $token = $_POST['hashtoken'] ?? '';
+        if (!$this->session->validateToken($token)) {
+            $this->jsonResponse(false, 'Jeton invalide.');
+        }
+
+        $idHook = (int)($_POST['id_hook'] ?? 0);
+        if ($idHook <= 0) {
+            $this->jsonResponse(false, 'Identifiant de hook invalide.');
+        }
+
+        $hook = $this->layoutDb->getHookById($idHook);
+        if (!$hook) {
+            $this->jsonResponse(false, 'Hook introuvable.');
+        }
+
+        if (in_array($hook['name'], self::CORE_HOOKS, true)) {
+            $this->jsonResponse(false, 'Les hooks natifs du cœur ne peuvent pas être supprimés.');
+        }
+
+        if ($this->layoutDb->countItemsByHook($idHook) > 0) {
+            $this->jsonResponse(false, 'Débranchez d\'abord les widgets greffés sur ce hook avant de le supprimer.');
+        }
+
+        if ($this->layoutDb->deleteHook($idHook)) {
+            CacheManager::clearFrontend('layout');
+            $this->jsonResponse(true, "Zone « {$hook['name']} » supprimée.", ['reload' => true]);
+        }
+
+        $this->jsonResponse(false, 'Erreur lors de la suppression du hook.');
     }
 }

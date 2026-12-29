@@ -1,3 +1,30 @@
+## [4.0.4] - 2026-12-29
+
+### Ajouté
+- **Hook natif `displayProductPrivateVideos` (`mc_hook`, `install.sql`)** : Ajout du 13e hook natif (`id_hook = 13`, position `13`, *« Vidéos privées (Produit) »*) destiné aux contenus vidéo privés débloqués après achat (ex. `Magixcartpay`), permettant de piloter leur activation et leur ordre depuis le gestionnaire de Layout, avec requête de migration idempotente `INSERT IGNORE` pour les sites existants.
+- **Création et suppression de hooks personnalisés (`LayoutController`, `LayoutDb`, `layout/index.tpl`)** :
+  - Déclaration de la constante `CORE_HOOKS` verrouillant les 13 hooks natifs du cœur (incluant `displayProductPrivateVideos`) et transmission du drapeau `is_core` dans `LayoutController::index()`.
+  - Ajout des méthodes `getHookById()`, `hookExists()`, `addHook()`, `countItemsByHook()` et `deleteHook()` dans `App\Backend\Db\LayoutDb`.
+  - Ajout des actions protégées par CSRF `addHook()` (validation stricte `/^[a-zA-Z][a-zA-Z0-9_]{2,63}$/`, vérification d'unicité, purge `CacheManager::clearFrontend('layout')` et rechargement) et `deleteHook()` (refus sur les hooks natifs et tant que des widgets restent greffés).
+  - Mise à jour de `layout/index.tpl` : bouton **Créer un hook**, modales `#modalAddHook` et `#modalDeleteHook` (avec écouteur `show.bs.modal`), badge `custom`, affichage de la balise Smarty `{hook name="..."}` prête à copier dans l'en-tête de chaque zone et bouton de suppression réservé aux hooks personnalisés vides.
+
+### Modifié
+- **Généralisation de l'upload XHR et de la barre de progression (`MagixForms.js` / `MagixForms.min.js`)** :
+  - Support des formulaires hybrides ajout/édition : lorsque le champ `<input type="file">` est désactivé (`disabled`), la sélection de fichier n'est plus exigée et la barre de progression ainsi que `form.reset()` sont contournés afin d'éviter un flash visuel en mode édition.
+  - Lecture dynamique de l'attribut `action` au moment du `submit` (bascule `upload` / `update`), libellés et limite de poids configurables via `data-max-size`, `data-upload-label` et `data-processing-label` (rétrocompatible avec les galeries d'images natives).
+  - Validation du poids étendue à tous les fichiers sur les champs `multiple` (`hasOversizedFile()`), condition de succès JSON élargie (`success === true`, `1`, `status === true`, `'success'`), notification via `data.notify || data.message`, repli `alert()` si `MagixToast` est absent et émission de l'événement DOM `magix:uploadSuccess` (`bubbles: true`) pour les plugins tout en conservant `refreshImagesBlock()`.
+  - Annulation du timer de masquage (`hideProgressTimer`) entre deux envois successifs, réinitialisation propre des classes Bootstrap (`text-primary`, `text-danger`, `text-success`) et barre d'erreur rouge unie (`progress-bar bg-danger`).
+
+### Corrigé
+- **Nettoyage du Layout et du cache à l'installation/désinstallation des plugins (`App\Backend\Db\PluginDb`, `PluginController`)** :
+  - Correction du nom de table dans `PluginDb::removePluginFromFrontendLayout()` (`mc_hook_item` au lieu de `mc_layout_item`), évitant la persistance d'entrées orphelines après désinstallation.
+  - Ajout de l'import `CacheManager`, vérification anti-doublon avant la greffe automatique de `default_hooks` dans `PluginController::install()`, et purge automatique de `CacheManager::clearFrontend('layout')` à l'installation et à la désinstallation (ainsi que `CacheManager::clearFrontend(strtolower($pluginName))` à la désinstallation).
+- **Affichage de la cible des addons (`plugin/index.tpl`)** : Remplacement de l'ancienne lecture de `$plugin.plugin_targets` par `$plugin.addon_target` déjà fourni par `PluginController::index()`.
+
+### Sécurité
+- **Durcissement de l'upload vidéo temporaire (`App\Component\File\VideoUploadTool`)** : Génération par défaut d'un suffixe aléatoire unique (`bin2hex(random_bytes(8))`, désactivable via `unique => false`) empêchant les collisions et chemins prédictibles, et création automatique d'un fichier `.htaccess` (`Require all denied` / `Deny from all` via `protectDirectory()`, activé par défaut via `protect_dir => true`) bloquant tout accès HTTP direct aux vidéos privées en transit ou orphelines.
+- **Échappement des messages d'erreur d'upload (`MagixForms.js`)** : Injection du texte d'erreur via `document.createTextNode()` dans `_handleUploadError()` pour éviter toute injection HTML/XSS dans le DOM.
+
 ## [4.0.4] - 2026-12-22
 
 ### Corrigé

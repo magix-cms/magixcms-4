@@ -95,15 +95,20 @@ class VideoUploadTool
         $relativePath = implode('/', $pathParts);
         $targetDir = $this->urlTool->dirUpload($relativePath, true);
 
-        // 2. Formatage du nom de fichier
+        // Protection HTTP directe par défaut (vidéos privées en transit ou orphelines)
+        $protectDir = $options['protect_dir'] ?? true;
+        if ($protectDir) {
+            $this->protectDirectory($targetDir);
+        }
+
+        // 2. Formatage du nom de fichier (suffixe aléatoire par défaut anti-collision)
         $currentSuffix = (int)($options['suffix'] ?? 0);
         $baseName = $options['name'] ?? 'video';
-
-        // Sécurisation du nom de base pour éviter les caractères spéciaux
         $baseName = preg_replace('/[^a-zA-Z0-9_-]/', '_', $baseName);
 
+        $uniquePrefix = ($options['unique'] ?? true) ? '_' . bin2hex(random_bytes(8)) : '';
         $originalExt = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-        $filenameNoExt = $baseName . ($currentSuffix > 0 ? '_' . $currentSuffix : '');
+        $filenameNoExt = $baseName . ($currentSuffix > 0 ? '_' . $currentSuffix : '') . $uniquePrefix;
         $finalFilename = $filenameNoExt . '.' . $originalExt;
         $targetFilePath = $targetDir . $finalFilename;
 
@@ -112,7 +117,6 @@ class VideoUploadTool
                 throw new \Exception("Erreur de déplacement physique du fichier vidéo.");
             }
 
-            // Retourne le chemin complet pour faciliter le traitement ultérieur (API Dailymotion)
             return [
                 'status'    => true,
                 'file'      => $finalFilename,
@@ -127,6 +131,18 @@ class VideoUploadTool
 
             $this->logger->log($e, 'php', 'error');
             return ['status' => false, 'msg' => "Fichier corrompu ou illisible lors de l'écriture."];
+        }
+    }
+
+    /**
+     * Crée un .htaccess bloquant tout accès HTTP direct au dossier temporaire vidéo.
+     */
+    private function protectDirectory(string $dirPath): void
+    {
+        $htaccessPath = rtrim($dirPath, DS . '/') . DS . '.htaccess';
+        if (!file_exists($htaccessPath)) {
+            $rules = "<IfModule mod_authz_core.c>\n    Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n    Order allow,deny\n    Deny from all\n</IfModule>\n";
+            @file_put_contents($htaccessPath, $rules);
         }
     }
 

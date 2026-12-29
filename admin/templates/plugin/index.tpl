@@ -62,15 +62,8 @@
 
                             <td class="text-center">
                                 {if $p_type == 'addon'}
-                                    {* CORRECTION DE L'ERREUR SMARTY 'KEY' ICI *}
-                                    {if isset($plugin.plugin_targets) && is_array($plugin.plugin_targets) && count($plugin.plugin_targets) > 0}
-                                        {assign var="target_name" value=""}
-                                        {* On boucle sur le tableau et on récupère la première clé (le nom du module cible) *}
-                                        {foreach from=$plugin.plugin_targets key=k item=v}
-                                            {assign var="target_name" value=$k}
-                                            {break} {* On s'arrête après la première *}
-                                        {/foreach}
-                                        <span class="text-muted small fst-italic">Lié à <strong>{$target_name}</strong></span>
+                                    {if !empty($plugin.addon_target)}
+                                        <span class="text-muted small fst-italic">Lié à <strong>{$plugin.addon_target|escape}</strong></span>
                                     {else}
                                         <span class="text-muted small fst-italic">Lié à un autre plugin</span>
                                     {/if}
