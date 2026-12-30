@@ -191,10 +191,144 @@
             </form>
         </div>
     </div>
+    {* --- CARTE AUTHENTIFICATION À DEUX FACTEURS (2FA TOTP) --- *}
+    <div class="card shadow-sm border-0 mt-4"
+         id="totp-security-card"
+         data-admin-id="{$employee.id_admin}"
+         data-is-self="{if $employee.id_admin == $current_user.id_admin}1{else}0{/if}">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom">
+            <h5 class="mb-0 fw-bold text-primary">
+                <i class="bi bi-shield-lock me-2"></i> Authentification à deux facteurs (2FA)
+            </h5>
+            {if ($employee.totp_enabled|default:0) == 1}
+                <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2" id="totp-status-badge">
+                    <i class="bi bi-shield-check me-1"></i> Activée
+                </span>
+            {else}
+                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-3 py-2" id="totp-status-badge">
+                    <i class="bi bi-shield-slash me-1"></i> Désactivée
+                </span>
+            {/if}
+        </div>
+
+        <div class="card-body p-4">
+            {if $employee.id_admin == $current_user.id_admin}
+                {* ÉTAT 1 : 2FA DÉSACTIVÉE *}
+                <div id="totp-state-disabled" class="{if ($employee.totp_enabled|default:0) == 1}d-none{/if}">
+                    <p class="text-muted small mb-3">
+                        Protégez votre compte administrateur avec un code temporaire à 6 chiffres généré par une application compatible TOTP (Aegis, FreeOTP, Ente Auth, Bitwarden, Google Authenticator, Apple Mots de passe).
+                    </p>
+                    <button type="button" class="btn btn-outline-primary" id="btn-totp-start-setup">
+                        <i class="bi bi-qr-code me-2"></i> Configurer la 2FA
+                    </button>
+
+                    {* ZONE DE CONFIGURATION (affichée après clic) *}
+                    <div id="totp-setup-panel" class="d-none mt-4 pt-4 border-top">
+                        <div class="row g-4 align-items-start">
+                            <div class="col-md-5 text-center">
+                                <div id="totp-qr-container" class="d-inline-block p-3 bg-white border rounded shadow-sm mb-2"></div>
+                                <div class="small text-muted mb-2">Ou saisissez cette clé manuellement :</div>
+                                <div class="input-group input-group-sm">
+                                    <input type="text" id="totp-manual-secret" class="form-control font-monospace text-center bg-light" readonly>
+                                    <button type="button" class="btn btn-outline-secondary" id="btn-totp-copy-secret" title="Copier la clé">
+                                        <i class="bi bi-clipboard"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="col-md-7">
+                                <h6 class="fw-bold mb-3">Finaliser l'activation</h6>
+                                <ol class="small text-muted ps-3 mb-3">
+                                    <li>Scannez le QR code (ou collez la clé) dans votre application d'authentification.</li>
+                                    <li>Confirmez votre mot de passe actuel ainsi que le code à 6 chiffres affiché.</li>
+                                </ol>
+
+                                <div class="mb-3">
+                                    <label for="totp_confirm_password" class="form-label small fw-medium">Mot de passe actuel <span class="text-danger">*</span></label>
+                                    <input type="password" id="totp_confirm_password" class="form-control" autocomplete="current-password">
+                                </div>
+
+                                <div class="mb-3">
+                                    <label for="totp_confirm_code" class="form-label small fw-medium">Code à 6 chiffres <span class="text-danger">*</span></label>
+                                    <input type="text" id="totp_confirm_code" class="form-control font-monospace" placeholder="000 000" inputmode="numeric" maxlength="8" autocomplete="one-time-code">
+                                </div>
+
+                                <div class="d-flex gap-2">
+                                    <button type="button" class="btn btn-success" id="btn-totp-confirm">
+                                        <i class="bi bi-check-lg me-1"></i> Activer la 2FA
+                                    </button>
+                                    <button type="button" class="btn btn-light border" id="btn-totp-cancel">Annuler</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {* ÉTAT 2 : 2FA ACTIVÉE *}
+                <div id="totp-state-enabled" class="{if ($employee.totp_enabled|default:0) != 1}d-none{/if}">
+                    <p class="text-muted small mb-3">
+                        L'authentification à deux facteurs est active sur votre compte.
+                        Codes de secours restants : <strong id="totp-recovery-count">{$totp_recovery_count|default:0}</strong>.
+                    </p>
+
+                    <div class="row g-3 align-items-end">
+                        <div class="col-md-5">
+                            <label for="totp_manage_password" class="form-label small fw-medium">Mot de passe actuel requis pour modifier la 2FA</label>
+                            <input type="password" id="totp_manage_password" class="form-control" autocomplete="current-password" placeholder="Votre mot de passe actuel">
+                        </div>
+                        <div class="col-md-7 d-flex flex-wrap gap-2">
+                            <button type="button" class="btn btn-outline-primary" id="btn-totp-regen-codes">
+                                <i class="bi bi-arrow-repeat me-1"></i> Régénérer les codes de secours
+                            </button>
+                            <button type="button" class="btn btn-outline-danger" id="btn-totp-disable">
+                                <i class="bi bi-shield-x me-1"></i> Désactiver la 2FA
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                {* ZONE D'AFFICHAGE UNIQUE DES CODES DE SECOURS *}
+                <div id="totp-recovery-box" class="d-none alert alert-warning border mt-4 mb-0">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <strong class="small"><i class="bi bi-exclamation-triangle-fill me-1"></i> Conservez ces codes de secours en lieu sûr (affichés une seule fois)</strong>
+                        <div class="btn-group btn-group-sm">
+                            <button type="button" class="btn btn-outline-dark" id="btn-totp-copy-codes">
+                                <i class="bi bi-clipboard me-1"></i> Copier
+                            </button>
+                            <button type="button" class="btn btn-outline-dark" id="btn-totp-download-codes">
+                                <i class="bi bi-download me-1"></i> .txt
+                            </button>
+                        </div>
+                    </div>
+                    <div id="totp-recovery-list" class="row g-2 font-monospace small"></div>
+                </div>
+
+            {else}
+                {* VUE SUPER-ADMIN SUR UN AUTRE COMPTE *}
+                {if ($employee.totp_enabled|default:0) == 1}
+                    <p class="text-muted small mb-3">
+                        Cet administrateur a activé la 2FA sur son compte ({$totp_recovery_count|default:0} code(s) de secours restant(s)). En cas de perte de son appareil, vous pouvez réinitialiser sa 2FA (ses sessions actives seront révoquées).
+                    </p>
+                    {if $is_super_admin}
+                        <button type="button" class="btn btn-outline-danger btn-sm" id="btn-totp-admin-reset">
+                            <i class="bi bi-shield-x me-1"></i> Réinitialiser la 2FA de ce compte
+                        </button>
+                    {/if}
+                {else}
+                    <p class="text-muted small mb-0">
+                        La 2FA n'est pas activée sur ce compte. Chaque administrateur l'active depuis son propre profil.
+                    </p>
+                {/if}
+            {/if}
+        </div>
+    </div>
+
 {/block}
 
 {block name="javascripts" append}
     <script src="{$site_url}/{$baseadmin}/templates/js/MagixPasswordUtility.min.js?v={$smarty.now}"></script>
+    <script src="{$site_url}/{$baseadmin}/templates/js/MagixQrCode.min.js?v={$smarty.now}"></script>
+    <script src="{$site_url}/{$baseadmin}/templates/js/MagixTotpManager.min.js?v={$smarty.now}"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             // Initialisation pour le champ 'Nouveau mot de passe'

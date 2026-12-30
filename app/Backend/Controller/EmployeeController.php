@@ -7,9 +7,10 @@ namespace App\Backend\Controller;
 use App\Backend\Db\EmployeeDb;
 use Magepattern\Component\HTTP\Request;
 use Magepattern\Component\Tool\FormTool;
-// --- IMPORT DES OUTILS DE SÉCURITÉ ---
 use Magepattern\Component\Security\PasswordTool;
 use Magepattern\Component\Security\RSATool;
+use Magepattern\Component\Security\CryptTool;
+use Magepattern\Component\Security\TotpTool;
 
 class EmployeeController extends BaseController
 {
@@ -21,7 +22,7 @@ class EmployeeController extends BaseController
     public function run(): void
     {
         $action = $_GET['action'] ?? null;
-        if ($action && method_exists($this, $action)) {
+        if ($action && $action !== 'run' && method_exists($this, $action)) {
             $this->$action();
             return;
         }
@@ -33,7 +34,7 @@ class EmployeeController extends BaseController
     {
         $db = new EmployeeDb();
 
-        $targetColumns = ['id_admin', 'firstname_admin', 'lastname_admin', 'email_admin', 'role_name', 'active_admin'];
+        $targetColumns = ['id_admin', 'firstname_admin', 'lastname_admin', 'email_admin', 'role_name', 'totp_enabled', 'active_admin'];
 
         $rawScheme = $db->getTableScheme('mc_admin_employee');
         $rawScheme[] = ['column' => 'role_name', 'type' => 'varchar(50)'];
@@ -44,6 +45,7 @@ class EmployeeController extends BaseController
             'lastname_admin'  => ['title' => 'Nom', 'type' => 'text', 'class' => 'fw-bold'],
             'email_admin'     => ['title' => 'E-mail', 'type' => 'text', 'class' => 'text-muted small'],
             'role_name'       => ['title' => 'Rôle', 'type' => 'text', 'class' => 'text-center text-uppercase small font-monospace'],
+            'totp_enabled'    => ['title' => '2FA', 'type' => 'bin', 'class' => 'text-center px-3', 'enum' => 'status_'],
             'active_admin'    => ['title' => 'Actif', 'type' => 'bin', 'class' => 'text-center px-3', 'enum' => 'status_']
         ];
 
@@ -120,14 +122,13 @@ class EmployeeController extends BaseController
             $this->jsonResponse(false, 'Le mot de passe est obligatoire.');
         }
 
-        // Vérification stricte de la robustesse (12 caractères minimum)
         if (!PasswordTool::checkStrength($password, 12)) {
             $this->jsonResponse(false, 'Le mot de passe doit contenir au moins 12 caractères (incluant majuscule, minuscule, chiffre et caractère spécial).');
         }
 
         $data = [
             'keyuniqid_admin' => RSATool::uniqID(32),
-            'title_admin'     => in_array($_POST['title_admin'] ?? 'm', ['m', 'w']) ? $_POST['title_admin'] : 'm',
+            'title_admin'     => in_array($_POST['title_admin'] ?? 'm', ['m', 'w'], true) ? $_POST['title_admin'] : 'm',
             'firstname_admin' => ($_POST['firstname_admin'] ?? ''),
             'lastname_admin'  => ($_POST['lastname_admin'] ?? ''),
             'pseudo_admin'    => FormTool::simpleClean($_POST['pseudo_admin'] ?? ''),
@@ -155,7 +156,7 @@ class EmployeeController extends BaseController
 
     public function edit(): void
     {
-        $id = (int)($_REQUEST['edit'] ?? $_POST['id_admin'] ?? 0);
+        $id = (int)($_GET['edit'] ?? $_POST['id_admin'] ?? 0);
         $db = new EmployeeDb();
 
         if (Request::isMethod('POST')) {
@@ -164,12 +165,18 @@ class EmployeeController extends BaseController
         }
 
         $employee = $db->fetchEmployeeById($id);
-        if (!$employee) return;
+        if (!$employee) {
+            return;
+        }
+
+        $recoveryCodes = json_decode((string)($employee['totp_recovery_codes'] ?? '[]'), true);
+        $recoveryCount = is_array($recoveryCodes) ? count($recoveryCodes) : 0;
 
         $this->view->assign([
-            'employee'  => $employee,
-            'roles'     => $db->fetchAllRoles(),
-            'hashtoken' => $this->session->getToken()
+            'employee'            => $employee,
+            'totp_recovery_count' => $recoveryCount,
+            'roles'               => $db->fetchAllRoles(),
+            'hashtoken'           => $this->session->getToken()
         ]);
 
         $this->view->display('employee/edit.tpl');
@@ -188,18 +195,23 @@ class EmployeeController extends BaseController
 
         $targetUser = $db->fetchEmployeeById($id);
         if (!$targetUser) {
-            $this->jsonResponse(false, "Utilisateur introuvable.");
+            $this->jsonResponse(false, 'Utilisateur introuvable.');
         }
 
-        // 1. SÉCURITÉ BOLA (Object Level Authorization)
-        // Un administrateur restreint ne peut PAS modifier un compte Super-Administrateur.
+        // 1. SÉCURITÉ BOLA : un administrateur restreint ne peut pas modifier un Super-Administrateur
         if (!$isCurrentUserSuperAdmin && (int)$targetUser['id_role'] === 1) {
-            $this->jsonResponse(false, "Opération interdite : vous ne pouvez pas modifier un compte Super-Administrateur.");
+            $this->jsonResponse(false, 'Opération interdite : vous ne pouvez pas modifier un compte Super-Administrateur.');
         }
 
         $idRolePosted = (int)($_POST['id_role'] ?? $targetUser['id_role']);
+
+        // Un non Super-Admin qui édite sa propre fiche ne peut pas changer son propre rôle
+        if ($id === $currentUserId && !$isCurrentUserSuperAdmin) {
+            $idRolePosted = (int)$targetUser['id_role'];
+        }
+
         if ($idRolePosted === 1 && !$isCurrentUserSuperAdmin) {
-            $this->jsonResponse(false, "Escalade bloquée : vous ne pouvez pas attribuer le rôle Super-Administrateur.");
+            $this->jsonResponse(false, 'Escalade bloquée : vous ne pouvez pas attribuer le rôle Super-Administrateur.');
         }
 
         $email = FormTool::simpleClean($_POST['email_admin'] ?? '');
@@ -222,7 +234,7 @@ class EmployeeController extends BaseController
         }
 
         $data = [
-            'title_admin'     => in_array($_POST['title_admin'] ?? 'm', ['m', 'w']) ? $_POST['title_admin'] : 'm',
+            'title_admin'     => in_array($_POST['title_admin'] ?? 'm', ['m', 'w'], true) ? $_POST['title_admin'] : 'm',
             'firstname_admin' => ($_POST['firstname_admin'] ?? ''),
             'lastname_admin'  => ($_POST['lastname_admin'] ?? ''),
             'pseudo_admin'    => FormTool::simpleClean($_POST['pseudo_admin'] ?? ''),
@@ -232,34 +244,25 @@ class EmployeeController extends BaseController
             'postcode_admin'  => FormTool::simpleClean($_POST['postcode_admin'] ?? ''),
             'city_admin'      => FormTool::simpleClean($_POST['city_admin'] ?? ''),
             'country_admin'   => FormTool::simpleClean($_POST['country_admin'] ?? ''),
-            // On empêche un administrateur de désactiver son propre compte (anti lock-out)
+            // Anti lock-out : impossible de désactiver son propre compte
             'active_admin'    => ($id === $currentUserId) ? $targetUser['active_admin'] : (int)($_POST['active_admin'] ?? 0)
         ];
 
-        // Gestion du mot de passe ET invalidation de session
+        // Gestion du mot de passe et invalidation des sessions concurrentes
         if (!empty($password)) {
-            // FIX #62 : Vérification stricte de la robustesse (12 caractères minimum)
             if (!PasswordTool::checkStrength($password, 12)) {
                 $this->jsonResponse(false, 'Le nouveau mot de passe doit contenir au moins 12 caractères (incluant majuscule, minuscule, chiffre et caractère spécial).');
             }
             $data['passwd_admin'] = PasswordTool::hash($password);
             $data['last_change_admin'] = date('Y-m-d H:i:s');
-
-            // FIX #61 : On force la création d'une nouvelle clé unique
             $data['keyuniqid_admin'] = RSATool::uniqID(32);
         }
 
         if ($db->updateEmployee($id, $data)) {
-
-            // FIX #61 (Suite) : Si on modifie NOTRE PROPRE mot de passe, on met à jour
-            // notre session pour ne pas être déconnecté. En revanche, si on vient
-            // de changer le mot de passe d'un AUTRE utilisateur, sa session à lui
-            // sera détruite lors de son prochain clic !
             if (!empty($password) && $id === $currentUserId) {
                 $this->session->set('keyuniqid_admin', $data['keyuniqid_admin']);
             }
 
-            // Le SuperAdmin fondateur (ID 1) est immunisé contre tout changement de rôle
             if ($id !== 1) {
                 $db->syncEmployeeRole($id, $idRolePosted);
             }
@@ -271,12 +274,22 @@ class EmployeeController extends BaseController
 
     public function delete(): void
     {
+        $rawToken = $_POST['hashtoken'] ?? $_GET['hashtoken'] ?? '';
+        if (!$this->session->validateToken(str_replace(' ', '+', $rawToken))) {
+            $this->jsonResponse(false, 'Session expirée.');
+        }
+
         $ids = $_POST['ids'] ?? [$_POST['id'] ?? null];
         $cleanIds = array_filter(array_map('intval', (array)$ids));
+        $currentUserId = (int)$this->session->get('id_admin');
 
         if (!empty($cleanIds)) {
-            if (in_array(1, $cleanIds)) {
+            if (in_array(1, $cleanIds, true)) {
                 $this->jsonResponse(false, 'Impossible de supprimer le super-administrateur principal (ID 1).');
+            }
+
+            if (in_array($currentUserId, $cleanIds, true)) {
+                $this->jsonResponse(false, 'Impossible de supprimer votre propre compte.');
             }
 
             if ((new EmployeeDb())->deleteEmployees($cleanIds)) {
@@ -284,5 +297,206 @@ class EmployeeController extends BaseController
             }
         }
         $this->jsonResponse(false, 'Erreur lors de la suppression.');
+    }
+
+    /**
+     * Étape 1 : Génère un secret TOTP temporaire en session et retourne l'URI otpauth://.
+     * Réservé au titulaire du compte.
+     */
+    public function setupTotp(): void
+    {
+        $token = $_POST['hashtoken'] ?? '';
+        if (!$this->session->validateToken($token)) {
+            $this->jsonResponse(false, 'Session expirée.');
+        }
+
+        $targetId      = (int)($_POST['id_admin'] ?? 0);
+        $currentUserId = (int)$this->session->get('id_admin');
+
+        if ($targetId <= 0 || $targetId !== $currentUserId) {
+            $this->jsonResponse(false, 'Vous ne pouvez activer la 2FA que sur votre propre compte.');
+        }
+
+        $db   = new EmployeeDb();
+        $user = $db->fetchEmployeeById($currentUserId);
+        if (!$user) {
+            $this->jsonResponse(false, 'Utilisateur introuvable.');
+        }
+
+        $secret = TotpTool::generateSecret(20);
+        $this->session->set('totp_setup_secret', $secret);
+        $this->session->set('totp_setup_admin_id', $currentUserId);
+        $this->session->set('totp_setup_expires', time() + 600);
+
+        $company   = $this->view->getTemplateVars('company');
+        $rawIssuer = (is_array($company) && !empty($company['name'])) ? (string)$company['name'] : 'Magix CMS';
+        $issuer    = trim(str_replace(':', ' ', $rawIssuer)) ?: 'Magix CMS';
+
+        $uri = TotpTool::getProvisioningUri($secret, (string)$user['email_admin'], $issuer);
+
+        $this->jsonResponse(true, 'Secret généré.', [
+            'secret'           => $secret,
+            'secret_formatted' => TotpTool::formatSecret($secret),
+            'otpauth_uri'      => $uri,
+            'issuer'           => $issuer
+        ]);
+    }
+
+    /**
+     * Étape 2 : Vérifie le mot de passe actuel + le 1er code à 6 chiffres, puis active la 2FA.
+     */
+    public function confirmTotp(): void
+    {
+        $token = $_POST['hashtoken'] ?? '';
+        if (!$this->session->validateToken($token)) {
+            $this->jsonResponse(false, 'Session expirée.');
+        }
+
+        $targetId        = (int)($_POST['id_admin'] ?? 0);
+        $currentUserId   = (int)$this->session->get('id_admin');
+        $currentPassword = (string)($_POST['current_passwd_admin'] ?? '');
+        $code            = trim((string)($_POST['totp_code'] ?? ''));
+
+        if ($targetId <= 0 || $targetId !== $currentUserId) {
+            $this->jsonResponse(false, 'Action non autorisée.');
+        }
+
+        $setupSecret  = (string)$this->session->get('totp_setup_secret', '');
+        $setupAdminId = (int)$this->session->get('totp_setup_admin_id', 0);
+        $setupExpires = (int)$this->session->get('totp_setup_expires', 0);
+
+        if ($setupSecret === '' || $setupAdminId !== $currentUserId || $setupExpires < time()) {
+            $this->jsonResponse(false, 'La session de configuration 2FA a expiré. Relancez la configuration.');
+        }
+
+        $db   = new EmployeeDb();
+        $user = $db->fetchEmployeeById($currentUserId);
+        if (!$user || $currentPassword === '' || !password_verify($currentPassword, (string)($user['passwd_admin'] ?? ''))) {
+            $this->jsonResponse(false, 'Le mot de passe actuel est incorrect.');
+        }
+
+        $validStep = TotpTool::verifyCode($setupSecret, $code);
+        if ($validStep === false) {
+            $this->jsonResponse(false, 'Code à 6 chiffres invalide. Vérifiez l\'heure de votre appareil et réessayez.');
+        }
+
+        $recovery = TotpTool::generateRecoveryCodes(8);
+
+        $updated = $db->updateEmployee($currentUserId, [
+            'totp_enabled'        => 1,
+            'totp_secret'         => CryptTool::encrypt($setupSecret),
+            'totp_recovery_codes' => json_encode($recovery['hashes']),
+            'totp_last_step'      => $validStep
+        ]);
+
+        if (!$updated) {
+            $this->jsonResponse(false, 'Erreur SQL lors de l\'activation de la 2FA.');
+        }
+
+        $this->session->remove('totp_setup_secret');
+        $this->session->remove('totp_setup_admin_id');
+        $this->session->remove('totp_setup_expires');
+
+        $this->jsonResponse(true, 'Authentification à deux facteurs activée.', [
+            'recovery_codes' => $recovery['plain']
+        ]);
+    }
+
+    /**
+     * Désactive la 2FA (titulaire avec mot de passe actuel, ou Super-Admin pour dépanner un autre compte).
+     */
+    public function disableTotp(): void
+    {
+        $token = $_POST['hashtoken'] ?? '';
+        if (!$this->session->validateToken($token)) {
+            $this->jsonResponse(false, 'Session expirée.');
+        }
+
+        $targetId      = (int)($_POST['id_admin'] ?? 0);
+        $currentUserId = (int)$this->session->get('id_admin');
+
+        $db          = new EmployeeDb();
+        $currentUser = $db->fetchEmployeeById($currentUserId);
+        $targetUser  = $db->fetchEmployeeById($targetId);
+
+        if (!$currentUser || !$targetUser) {
+            $this->jsonResponse(false, 'Utilisateur introuvable.');
+        }
+
+        $isSuperAdmin = ((int)$currentUser['id_role'] === 1);
+        $isSelf       = ($targetId === $currentUserId);
+
+        if (!$isSelf && !$isSuperAdmin) {
+            $this->jsonResponse(false, 'Opération interdite.');
+        }
+
+        if ($targetId === 1 && !$isSelf) {
+            $this->jsonResponse(false, 'Impossible de réinitialiser la 2FA du super-administrateur principal (ID 1).');
+        }
+
+        if ($isSelf) {
+            $currentPassword = (string)($_POST['current_passwd_admin'] ?? '');
+            if ($currentPassword === '' || !password_verify($currentPassword, (string)($targetUser['passwd_admin'] ?? ''))) {
+                $this->jsonResponse(false, 'Le mot de passe actuel est incorrect.');
+            }
+        }
+
+        $updateData = [
+            'totp_enabled'        => 0,
+            'totp_secret'         => null,
+            'totp_recovery_codes' => null,
+            'totp_last_step'      => null
+        ];
+
+        // Si un Super-Admin réinitialise un autre compte, on révoque aussi ses sessions actives
+        if (!$isSelf) {
+            $updateData['keyuniqid_admin'] = RSATool::uniqID(32);
+        }
+
+        if ($db->updateEmployee($targetId, $updateData)) {
+            $this->jsonResponse(true, 'Authentification à deux facteurs désactivée.');
+        }
+
+        $this->jsonResponse(false, 'Erreur lors de la désactivation de la 2FA.');
+    }
+
+    /**
+     * Régénère 8 nouveaux codes de secours (écrase les anciens). Réservé au titulaire du compte.
+     */
+    public function regenerateRecoveryCodes(): void
+    {
+        $token = $_POST['hashtoken'] ?? '';
+        if (!$this->session->validateToken($token)) {
+            $this->jsonResponse(false, 'Session expirée.');
+        }
+
+        $targetId        = (int)($_POST['id_admin'] ?? 0);
+        $currentUserId   = (int)$this->session->get('id_admin');
+        $currentPassword = (string)($_POST['current_passwd_admin'] ?? '');
+
+        if ($targetId <= 0 || $targetId !== $currentUserId) {
+            $this->jsonResponse(false, 'Action non autorisée.');
+        }
+
+        $db   = new EmployeeDb();
+        $user = $db->fetchEmployeeById($currentUserId);
+
+        if (!$user || (int)($user['totp_enabled'] ?? 0) !== 1) {
+            $this->jsonResponse(false, 'La 2FA doit être activée pour générer des codes de secours.');
+        }
+
+        if ($currentPassword === '' || !password_verify($currentPassword, (string)($user['passwd_admin'] ?? ''))) {
+            $this->jsonResponse(false, 'Le mot de passe actuel est incorrect.');
+        }
+
+        $recovery = TotpTool::generateRecoveryCodes(8);
+
+        if ($db->updateEmployee($currentUserId, ['totp_recovery_codes' => json_encode($recovery['hashes'])])) {
+            $this->jsonResponse(true, 'Nouveaux codes de secours générés.', [
+                'recovery_codes' => $recovery['plain']
+            ]);
+        }
+
+        $this->jsonResponse(false, 'Erreur lors de la régénération des codes.');
     }
 }

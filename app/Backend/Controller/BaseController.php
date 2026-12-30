@@ -192,6 +192,14 @@ abstract class BaseController
 
         // 2. Récupération des droits d'accès
         $access = $db->checkModuleAccess($idAdmin, $controllerLower);
+        // Autorise un administrateur à éditer sa propre fiche / gérer sa propre 2FA
+        $requestedAction = $_GET['action'] ?? ($_POST['action'] ?? '');
+        $selfTargetId = (int)($_GET['edit'] ?? $_POST['id_admin'] ?? 0);
+        $selfActions     = ['edit', 'setupTotp', 'confirmTotp', 'disableTotp', 'regenerateRecoveryCodes'];
+        if ($controllerLower === 'Employee' && $selfTargetId === $idAdmin && in_array($requestedAction, $selfActions, true)) {
+            $this->view->assign('user_permissions', $access ?: ['view' => 1, 'append' => 0, 'edit' => 1, 'del' => 0, 'action' => 0]);
+            return;
+        }
 
         // Si l'utilisateur n'est pas SuperAdmin et n'a pas accès au module, on bloque
         if (!$isSuperAdmin && (!$access || (int)$access['view'] === 0)) {

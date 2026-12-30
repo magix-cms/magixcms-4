@@ -163,10 +163,14 @@ CREATE TABLE IF NOT EXISTS `mc_admin_employee` (
     `country_admin` varchar(120) DEFAULT NULL,
     `passwd_admin` varchar(80) NOT NULL,
     `last_change_admin` timestamp NULL DEFAULT NULL,
-    `change_passwd` varchar(32) DEFAULT NULL,
+    `change_passwd` varchar(255) DEFAULT NULL,
     `active_admin` tinyint(1) UNSIGNED NOT NULL DEFAULT '0',
     `failed_attempts` tinyint UNSIGNED NOT NULL DEFAULT '0',
     `locked_until` datetime NULL DEFAULT NULL,
+    `totp_enabled` tinyint(1) UNSIGNED NOT NULL DEFAULT '0',
+    `totp_secret` varchar(255) DEFAULT NULL,
+    `totp_recovery_codes` text DEFAULT NULL,
+    `totp_last_step` int UNSIGNED DEFAULT NULL,
     PRIMARY KEY (`id_admin`),
     UNIQUE KEY `idx_email_admin` (`email_admin`)
     ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

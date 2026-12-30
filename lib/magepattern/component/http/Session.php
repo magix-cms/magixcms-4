@@ -244,7 +244,17 @@ class Session
         $this->ensureStarted();
         return $_SESSION[$key] ?? $default;
     }
-
+    /**
+     * Supprime une clé précise de la session.
+     *
+     * @param string $key
+     * @return void
+     */
+    public function remove(string $key): void
+    {
+        $this->ensureStarted();
+        unset($_SESSION[$key]);
+    }
     /**
      * Fingerprinting : IP + User Agent.
      */
