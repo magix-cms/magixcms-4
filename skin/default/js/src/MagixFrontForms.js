@@ -3,11 +3,15 @@
  * @description Gestionnaire global des formulaires Frontend en Vanilla JS (Optimisé reCAPTCHA v3 JIT)
  */
 class MagixFrontForms {
+    static _passwordToggleBound = false;
+
     constructor() {
         this.init();
     }
 
     init() {
+        this.initPasswordToggles();
+
         // Cible tous les formulaires ayant la classe .validate_form
         const forms = document.querySelectorAll('.validate_form');
 
@@ -76,6 +80,62 @@ class MagixFrontForms {
         });
     }
 
+    initPasswordToggles() {
+        if (MagixFrontForms._passwordToggleBound) {
+            return;
+        }
+        MagixFrontForms._passwordToggleBound = true;
+
+        document.addEventListener('click', (e) => {
+            const toggleBtn = e.target.closest('[data-toggle-password]');
+            if (!toggleBtn) {
+                return;
+            }
+
+            const targetId = toggleBtn.getAttribute('data-toggle-password');
+            const input = targetId
+                ? document.getElementById(targetId)
+                : toggleBtn.closest('.input-group')?.querySelector('input');
+
+            if (!input) {
+                return;
+            }
+
+            this.setPasswordVisibility(input, toggleBtn, input.type === 'password');
+        });
+    }
+
+    setPasswordVisibility(input, toggleBtn, visible) {
+        input.type = visible ? 'text' : 'password';
+
+        const icon = toggleBtn.querySelector('i');
+        if (icon) {
+            icon.classList.toggle('bi-eye', !visible);
+            icon.classList.toggle('bi-eye-slash', visible);
+        }
+
+        const showLabel = toggleBtn.dataset.labelShow || 'Afficher le mot de passe';
+        const hideLabel = toggleBtn.dataset.labelHide || 'Masquer le mot de passe';
+        const label = visible ? hideLabel : showLabel;
+
+        toggleBtn.setAttribute('aria-label', label);
+        toggleBtn.setAttribute('title', label);
+        toggleBtn.setAttribute('aria-pressed', visible ? 'true' : 'false');
+    }
+
+    resetPasswordToggles(form) {
+        form.querySelectorAll('[data-toggle-password]').forEach((toggleBtn) => {
+            const targetId = toggleBtn.getAttribute('data-toggle-password');
+            const input = targetId
+                ? document.getElementById(targetId)
+                : toggleBtn.closest('.input-group')?.querySelector('input');
+
+            if (input && input.type !== 'password') {
+                this.setPasswordVisibility(input, toggleBtn, false);
+            }
+        });
+    }
+
     async submitForm(form) {
         // Au cas où le formulaire n'a pas de reCAPTCHA, on s'assure que le bouton affiche le loader
         this.displayLoader(form);
@@ -126,9 +186,24 @@ class MagixFrontForms {
 
         if (isSuccess) {
             form.reset();
+            this.resetPasswordToggles(form);
             form.classList.remove('was-validated');
 
             form.dispatchEvent(new CustomEvent('magix:form:success', { detail: data }));
+
+            // --- NOUVEAU : GESTION DES REDIRECTIONS ET RECHARGEMENTS ---
+            const targetUrl = data.url || data.redirect;
+
+            if (targetUrl) {
+                // On met un léger délai pour laisser le temps au Toast de s'afficher
+                setTimeout(() => {
+                    window.location.href = targetUrl;
+                }, 1000);
+            } else if (data.reload) {
+                setTimeout(() => {
+                    window.location.reload();
+                }, 1000);
+            }
         }
     }
 

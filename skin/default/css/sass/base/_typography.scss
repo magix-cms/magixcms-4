@@ -14,6 +14,11 @@ body {
     padding-bottom: 60px; // La hauteur approximative de votre footbar
   }
 }
+body {
+  // Coupe tout ce qui dépasse horizontalement, sans casser le comportement "sticky"
+  overflow-x: clip;
+  width: 100%;
+}
 main {
   flex: 1 0 auto; // Force cette zone à occuper tout l'espace restant
 }

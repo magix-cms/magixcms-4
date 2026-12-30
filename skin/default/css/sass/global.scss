@@ -13,6 +13,7 @@ $bootstrap-icons-font-dir: "../fonts";
 @import "base/root";           // On génère vos variables CSS natives en premier
 @import "base/typography";     // Après Bootstrap pour imposer vos règles !
 @import "base/headings";
+@import "base/forms";
 
 // 4. COMPOSANTS MAGIXCMS
 @import "components/buttons";
