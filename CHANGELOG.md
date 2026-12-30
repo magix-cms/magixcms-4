@@ -1,3 +1,27 @@
+## [4.0.4] - 2026-12-30
+
+### Ajouté
+- **Authentification à deux facteurs native (2FA TOTP RFC 6238 + codes de secours)** :
+  - **Base de données (`mc_admin_employee`, `install.sql`)** : Ajout des colonnes `totp_enabled` (`tinyint(1)`), `totp_secret` (`varchar(255)`, chiffré au repos via `CryptTool` AES-256-CBC), `totp_recovery_codes` (`text`, tableau JSON de hash bcrypt) et `totp_last_step` (`int UNSIGNED`, protection anti-rejeu).
+  - **Librairie interne (`Magepattern\Component\Security\TotpTool`, `Session::remove`)** : Création d'une classe agnostique en PHP natif sans dépendance externe gérant la génération de secrets Base32, l'URI standard `otpauth://` (paramètre `$issuer` vide par défaut pour réutilisation hors Magix CMS), le calcul et la vérification TOTP (fenêtre ±1 tranche de 30 s, comparaison en temps constant `hash_equals()` et blocage anti-rejeu) ainsi que les codes de secours `XXXX-XXXX` à usage unique ; ajout de `Session::remove()` pour purger les clés temporaires de session.
+  - **Flux de connexion en 2 étapes (`LoginDb`, `LoginController`, `login/login.tpl`)** : Ajout de `getAdminCredentialsById()`, `updateTotpLastStep()` et `updateTotpRecoveryCodes()` dans `LoginDb`. Validation de l'étape 1 sans poser `id_admin` ni `keyuniqid_admin` en session tant que la 2FA n'est pas validée, redirection Post/Redirect/Get vers l'écran dédié (`totp_step`, TTL de 5 minutes, action `cancelTotp`), acceptation des codes TOTP à 6 chiffres ou des codes de secours à usage unique, et application de la protection anti brute-force (`failed_attempts`, `locked_until` et temporisation) sur l'étape 2.
+  - **Gestion sur le profil administrateur (`EmployeeDb`, `EmployeeController`, `employee/edit.tpl`)** : Affichage de la colonne `totp_enabled` (`2FA`) dans le listing, compteur de codes de secours restants sur la fiche, ajout des actions AJAX protégées par CSRF `setupTotp()`, `confirmTotp()`, `disableTotp()` et `regenerateRecoveryCodes()` (activation réservée au titulaire avec confirmation du mot de passe actuel ; réinitialisation d'urgence par un Super-Admin révoquant la session du compte cible via rotation de `keyuniqid_admin`), et ajout de la carte `#totp-security-card` hors du formulaire principal avec affichage unique des 8 codes de secours (copie et téléchargement `.txt`).
+  - **Générateur QR Code SVG local et UI (`MagixQrCode.js`, `MagixTotpManager.js`)** : Implémentation Vanilla JS autonome de la norme ISO/IEC 18004 (correction d'erreur niveau M, versions 1 à 12, jusqu'à 287 octets UTF-8) rendant le QR code en SVG côté navigateur sans aucune API externe ni dépendance, accompagnée de `MagixTotpManager.js` (et versions `.min.js`).
+- **Interface de connexion (`login/login.tpl`)** : Ajout du bouton d'affichage/masquage du mot de passe (`#toggle_passwd_admin` relié à `MagixPasswordUtility.min.js`) et des attributs `autocomplete` standards (`username`, `current-password`, `one-time-code`).
+
+### Corrigé
+- **Récupération de mot de passe administrateur (`mc_admin_employee`, `LoginDb`, `LoginController`, `login/login.tpl`)** :
+  - Élargissement de la colonne `change_passwd` de `varchar(32)` à `varchar(255)` afin de stocker le hash `password_hash()` du mot de passe temporaire.
+  - Remplacement du jeton hexadécimal de 8 caractères par `PasswordTool::generateRandom(16)` haché dans `change_passwd` avec horodatage dans `last_change_admin` (validité de 30 minutes) et échappement HTML (`htmlspecialchars()`) dans le corps de l'e-mail.
+  - Prise en charge de `change_passwd` dans `LoginDb::getAdminCredentials()` et `LoginController::processLogin()` : promotion sécurisée en `passwd_admin` à la première connexion avec rotation de `keyuniqid_admin` et redirection directe vers la fiche profil (`Employee&action=edit`) pour définir un nouveau mot de passe, ou effacement automatique (`clearRecoveryPassword()`) lors d'une connexion réussie avec le mot de passe habituel.
+  - Ajout de l'attribut `action`, du champ caché CSRF `hashtoken_forgot` et de l'affichage des messages de succès (`$success`) dans `login/login.tpl`.
+- **Qualité PHP (`LoginController`, `EmployeeController`)** : Lecture brute de `$_POST['passwd_admin']` dans `LoginController::processLogin()` (sans `FormTool::simpleClean()` pour préserver les caractères spéciaux), typage `: never` sur `completeLogin()` et `logout()` supprimant les `return;` inatteignables, suppression de la balise fermante `?>` dans `LoginController.php`, et remplacement de `$_REQUEST['edit']` par `$_GET['edit']` dans `EmployeeController::edit()`.
+
+### Sécurité
+- **Permissions et protection des comptes (`BaseController`, `EmployeeController`)** :
+  - Exception ciblée dans `BaseController::checkPermissions()` autorisant un administrateur connecté à éditer sa propre fiche et gérer sa propre 2FA (`edit`, `setupTotp`, `confirmTotp`, `disableTotp`, `regenerateRecoveryCodes`) même sans accès complet au module `Employee`.
+  - Verrouillage de l'auto-modification de rôle (`id_role`) pour les administrateurs non Super-Admin dans `EmployeeController::processEdit()`, protection du super-administrateur principal (ID 1) contre toute réinitialisation 2FA par un tiers dans `disableTotp()`, ajout de la garde `$action !== 'run'` dans `run()`, validation CSRF (`hashtoken`) et blocage de l'auto-suppression dans `delete()`.
+
 ## [4.0.4] - 2026-12-29
 
 ### Ajouté
